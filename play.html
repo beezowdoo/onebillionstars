@@ -75,7 +75,7 @@
   #hgQueue { margin: 0 0 10px; color: #ffb84a; font-size: 13px; font-variant-numeric: tabular-nums; }
   #hgQueue .bar { height: 5px; margin-top: 5px; background: #151c29; border: 1px solid #263246; border-radius: 4px; overflow: hidden; }
   #hgQFill { height: 100%; width: 0; background: #ffb84a; }
-  #hgUps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  #hgUps { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 0 8px; }   /* (rows keep their full height and the list scrolls, instead of every row being cut short) */
   #hangarBox .tip { margin: 8px 0 12px; font-size: 12px; color: #6f8098; }
   #hangarClose, #hgGo { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 14px; color: #8fa3bd; background: none; border: 1px solid #263246; }
   #hgGo { margin-top: 8px; padding: 5px 10px; font-size: 12px; }
@@ -139,6 +139,11 @@
   /* UI scale: every panel and window is zoomed by --ui (set from the window size and the UI scale setting) */
   #hud, #panel, #mini, #hangarBox .card, #playersBox .card, #coopBox .card, #settingsBox .card { zoom: var(--ui, 1); }
   #hangarBox .card, #playersBox .card, #coopBox .card, #settingsBox .card { max-height: calc(100vh / var(--ui, 1) - 32px) !important; max-width: calc(100vw / var(--ui, 1) - 32px); }
+  #cacheBox .card, #cacheStats .card { max-height: calc(100vh / var(--ui, 1) - 24px) !important; max-width: calc(100vw / var(--ui, 1) - 24px); }
+  /* the rewards window: the list scrolls, the buttons stay in view */
+  #cacheStats .card { display: flex; flex-direction: column; overflow: hidden; }
+  #cacheStats .card > * { flex: none; }
+  #cacheStats #cacheList { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
   /* the Esc menu */
   #menuBox { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, .7); }
   #menuBox.show { display: flex; }
@@ -397,6 +402,17 @@
     background: rgba(16, 21, 31, .9); border: 1px solid #263246; border-radius: 6px; opacity: .5; }
   #chatIn:focus { opacity: 1; border-color: #ff9de0; outline: none; }
   #mini { left: 12px; bottom: 12px; width: 270px; height: 270px; cursor: pointer; }
+  body.tapbig #mini, body.touchy #mini { touch-action: none; }   /* (a touch screen: the game handles pinching and dragging it, not the browser) */
+  /* the minimap's zoom slider, beside it, on touch screens (placed from script: placeMiniZoom) */
+  #miniZoom { position: fixed; z-index: 3; display: none; flex-direction: column; align-items: center; gap: 4px; width: 38px; padding: 8px 0; box-sizing: border-box;
+    border-radius: 12px; border: 1px solid var(--bq-line, #263246); background: linear-gradient(180deg, rgba(22, 29, 47, .92), rgba(11, 15, 26, .92)); color: #8fa3bd;
+    font: 700 16px "Segoe UI", system-ui, sans-serif; line-height: 1; user-select: none; touch-action: none; }
+  #miniZoom.on { display: flex; }
+  #miniZoom input { flex: 1; min-height: 0; width: 30px; margin: 0; writing-mode: vertical-lr; direction: rtl; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
+  #miniZoom input::-webkit-slider-runnable-track { width: 6px; border-radius: 3px; background: #1c2638; }
+  #miniZoom input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-left: -9px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 3px solid #5aa8ff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+  #miniZoom input::-moz-range-track { width: 6px; border-radius: 3px; background: #1c2638; }
+  #miniZoom input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box; background: #fff; border: 3px solid #5aa8ff; }
   /* tutorial: Pip the robot glides next to what to click, points at it, and says one short thing at a time in a chat bubble;
      what it points at also gets a steady gold outline. Moved and placed from script (placeMascot). */
   #mascot { position: fixed; left: 0; top: 0; z-index: 41; display: none; pointer-events: none; }
@@ -1359,6 +1375,66 @@
   #list .up::after, #hgUps .up::after { left: 12px; width: calc(var(--p, 0) * (100% - 24px)); }
   #list .up::before, #hgUps .up::before { left: 12px; }
   #list .up.sub::after { left: 11px; width: calc(var(--p, 0) * (100% - 22px)); }
+  /* Touch screens (phones, tablets): every button, field, switch and slider is at least 32 real pixels tall, so a finger can
+     hit it. The windows are zoomed by --ui, so 32px / --ui comes out as 32 real pixels inside them (Pip's bubble is scaled the same). */
+  body.tapbig { --tapH: calc(32px / var(--ui, 1)); }
+  body.tapbig :is(#hud, #panel, #mini, #meter, #mascot, #load .ld, #secBuy, .card:not(#title > .card)) :is(button:not(.sw), select, input:not([type=range]):not([type=checkbox]):not([type=radio])),
+  body.tapbig #panelShow, body.tapbig #secBuyBtn { min-height: var(--tapH); min-width: var(--tapH); }
+  body.tapbig #title .card :is(button, input) { min-height: 40px; }
+  body.tapbig #settingsBox .sw::before { content: ''; position: absolute; inset: calc((24px - var(--tapH)) / 2) -10px; }   /* the switch looks the same, a finger near it counts */
+  body.tapbig #settingsBox input[type=range] { height: var(--tapH); }
+  body.tapbig #settingsBox input[type=range]::-webkit-slider-thumb { width: calc(22px / var(--ui, 1)); height: calc(22px / var(--ui, 1)); margin-top: calc(3px - 11px / var(--ui, 1)); }
+  body.tapbig #settingsBox input[type=range]::-moz-range-thumb { width: calc(22px / var(--ui, 1)); height: calc(22px / var(--ui, 1)); }
+  body.tapbig #ldWarnOff { width: calc(22px / var(--ui, 1)); height: calc(22px / var(--ui, 1)); }
+  body.tapbig #ldWarn label { padding: 6px 0; }
+  /* the hangar on a phone held sideways (#hangarBox.phone, set from script: hgFit): it fills the screen at its own size
+     (--hgz), the picture on the left, the upgrades in their own scrolling column on the right */
+  #hangarBox.phone .card { zoom: var(--hgz, 1) !important; width: calc(100vw / var(--hgz, 1) - 12px); height: calc(100vh / var(--hgz, 1) - 12px) !important;
+    max-width: none !important; max-height: none !important; padding: 10px 12px 10px; border-radius: 14px; --tapH: calc(34px / var(--hgz, 1));
+    display: grid; grid-template-columns: minmax(0, 41fr) minmax(0, 59fr); grid-template-rows: auto auto auto 1fr auto; gap: 0 14px; }
+  #hangarBox.phone h2 { grid-area: 1 / 1; align-self: center; margin: 0; font-size: 19px; }
+  #hangarBox.phone #hgMaxRow { grid-area: 1 / 2; justify-self: start; align-self: center; margin: 0; }
+  #hangarBox.phone #hangarClose { grid-area: 1 / 2; justify-self: end; align-self: center; padding: 6px 16px; }
+  #hangarBox.phone #hgTop { grid-area: 2 / 1; display: grid; margin: 8px 0 6px; container-type: inline-size; }
+  #hangarBox.phone #hgTop > * { grid-area: 1 / 1; }
+  #hangarBox.phone #hgCv { touch-action: pan-y; }   /* (a sideways swipe on the picture is the game's: the next helper) */
+  #hangarBox.phone :is(#hgPrev, #hgNext) { z-index: 1; align-self: start; margin: 0; width: 46px; height: calc(100cqw / 2.8); min-height: 0; font-size: 34px;
+    border: none; box-shadow: none; color: #dbe4f0; background: linear-gradient(90deg, rgba(6, 9, 16, .8), rgba(6, 9, 16, 0)); border-radius: 10px 0 0 10px; }
+  #hangarBox.phone #hgNext { justify-self: end; background: linear-gradient(270deg, rgba(6, 9, 16, .8), rgba(6, 9, 16, 0)); border-radius: 0 10px 10px 0; }
+  #hangarBox.phone #hgDesc { height: auto; max-height: 51px; }
+  #hangarBox.phone #hgDots i { width: 8px; height: 8px; margin: 0 4px; }
+  #hangarBox.phone #hgQueue { grid-area: 3 / 1; margin: 4px 0 0; }
+  #hangarBox.phone #hgUps { grid-area: 2 / 2 / 5 / 3; margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); overscroll-behavior: contain; }
+  #hangarBox.phone #hgHint { grid-area: 5 / 2; margin: 6px 0 0; }
+  #hangarBox.phone .tip { grid-area: 4 / 1; align-self: end; margin: 0; }
+  /* A short, wide screen (a phone held sideways): the title screen goes into two columns, the logo on the left and the
+     buttons on the right, and scrolls if it still doesn't fit. The other views (galaxies, new world) need the room, so
+     the logo steps aside there. */
+  @media (max-height: 540px) and (min-aspect-ratio: 5/4) {
+    #title .card { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 1fr auto auto auto 1fr auto auto; column-gap: 36px; align-items: center; width: 100%; max-width: 860px;
+      max-height: 100vh; overflow-y: auto; box-sizing: border-box; padding: 12px 20px; }
+    #title .card > * { grid-column: 1; }
+    #title h1.logoH { grid-row: 2; min-width: 0; }
+    #title h1.logoH img, #title:not([data-view=main]) h1.logoH img { width: 100%; height: auto; max-height: 54vh; max-width: 100%; object-fit: contain; margin: 0 auto; transform: none; }
+    #title .demoTag { grid-row: 3; justify-self: center; }
+    #title .tag { grid-row: 4; margin: 4px 0 0; align-self: start; }
+    #title .tfoot { grid-row: 6; margin-top: 8px; }
+    #title #verTag { position: static; grid-row: 7; margin-top: 4px; }
+    #title .tv { grid-column: 2; grid-row: 1 / -1; }
+    #title #titleMsg { grid-row: 5; align-self: center; }
+    #title .big { margin: 6px auto; padding: 9px 0; }
+    #title .join { margin-top: 10px; }
+    #title .trow { margin-top: 10px; }
+    #title .trow.t2 { margin-top: 6px; }
+    #title:not([data-view=main]) .card { display: block; max-width: 640px; }
+    #title:not([data-view=main]) h1.logoH, #title:not([data-view=main]) .tag, #title:not([data-view=main]) .demoTag { display: none !important; }
+  }
+  /* a phone held upright: the game is played sideways */
+  #turnPhone { display: none; position: fixed; inset: 0; z-index: 200; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 24px; text-align: center; background: #070a14; color: #dbe4f0; font: 600 18px "Segoe UI", system-ui, sans-serif; }
+  #turnPhone small { font-size: 14px; font-weight: 400; color: #8fa3bd; max-width: 260px; line-height: 1.45; }
+  #turnPhone svg { width: 84px; height: 84px; color: #ffd447; }
+  @media (orientation: portrait) and (max-width: 600px) { body.tapbig #turnPhone { display: flex; } }
 </style>
 </head>
 <body>
@@ -1399,6 +1475,7 @@
 <div id="secBuy"><button id="secBuyBtn"></button></div>
 <div id="meter" class="box"><div class="mh" title="Drag to move · double-click to put it back"><b><button id="mtKind" title="Switch between stardust earned and stars collected"><span id="mtTitle">Stardust meter</span> &#8644;</button></b><span class="mhb"><button id="mtMode" title="Switch between per second (last 30 s) and total">Per second</button><button id="mtReset">Reset</button><button id="mtClose" title="Hide (M)">&#215;</button></span></div><div id="mtRows"></div><div id="mtFoot"></div><div id="mtGrip" title="Drag to resize"></div></div>
 <canvas id="mini" class="box" width="270" height="270"></canvas>
+<div id="miniZoom" title="Zoom the minimap"><span aria-hidden="true">+</span><input id="miniZoomIn" type="range" min="0" max="1000" value="0" aria-label="Zoom the minimap"><span aria-hidden="true">&#8722;</span></div>
 <div id="chat"><div id="chatLog"></div><input id="chatIn" maxlength="200" placeholder="Press Enter to chat" aria-label="Chat message" autocomplete="off"></div>
 <div id="toasts"></div>
 <div id="uiHint"><span></span></div>
@@ -1475,6 +1552,7 @@
     <div class="tfoot">© 2026 One Billion Stars. All rights reserved. · Online co-op uses PeerJS (MIT License); see THIRD-PARTY-NOTICES.txt</div>
   </div>
 </div>
+<div id="turnPhone" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M11 16.5h2"/><path d="M19.5 9.5a7 7 0 0 1 0 6.5"/><path d="M18 15.6l1.5.6.6-1.5"/></svg>Turn your phone sideways<small>One Billion Stars is played with the phone on its side.</small></div>
 <canvas id="menuSky"></canvas>
 <div id="load"><div class="ld">
   <div class="kick">Entering</div>
@@ -1671,9 +1749,13 @@
           <div><span class="mk"><kbd>Start</kbd></span><span>The menu</span></div>
         </div>
         <h4>Touch</h4>
+        <div class="sgrp">
+          <div class="sr"><div class="sl"><b>One finger</b><small>How a finger moves your cursor on a touch screen.</small></div><div class="sc"><div class="seg" id="touchMode"><button data-tm="joy">Joystick</button><button data-tm="drag">Drag the galaxy</button></div></div></div>
+        </div>
         <div class="sgrp mlist one">
-          <div><span class="mk"><kbd>Drag one finger</kbd></span><span>A joystick appears where you touch: drag that way to move your cursor and collect</span></div>
+          <div><span class="mk"><kbd>Drag one finger</kbd></span><span id="touchHelp">A joystick appears where you touch: drag that way to move your cursor and collect</span></div>
           <div><span class="mk"><kbd>Two fingers</kbd></span><span>Move the camera; pinch to zoom</span></div>
+          <div><span class="mk"><kbd>On the minimap</kbd></span><span>Pinch or use the slider beside it to zoom it, drag it with one finger, tap to jump there</span></div>
           <div><span class="mk"><kbd>Tap</kbd></span><span>Click</span></div>
         </div>
       </section>
@@ -1722,7 +1804,7 @@
     <div class="maxrow" id="hgMaxRow"><button id="hgMax" class="maxbtn"></button></div>
     <div id="hgUps"></div>
     <div id="hgHint" class="hint">Buy the last upgrade above to reveal the next one.</div>
-    <div class="tip">Scroll over the picture, or use the arrows, to look through your helpers. They change as you upgrade them.</div>
+    <div class="tip" id="hgTip">Scroll over the picture, or use the arrows, to look through your helpers. They change as you upgrade them.</div>
     <button id="hangarClose">Leave the hangar</button>
   </div>
 </div>
@@ -1863,7 +1945,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.11.26.2', GAME_BUILD = '58060500a5';
+const GAME_VERSION = '2026.12.01.2', GAME_BUILD = 'c636e383ce';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -3087,13 +3169,23 @@ function laneExact(b, ya, yb, xa = b.x0, xb = b.x1, xs = null) {
 }
 // split a lane's stars (their x, in xs) into clusters wherever there is an empty gap wider than G: warping over a gap is
 // much quicker than sweeping across it. Returns [count, from x, to x] for each cluster.
-const laneXs = [];
+// (No sorting: the stars are counted per column of cells, with the lowest and highest x in each, and the columns walked in
+// order. The same as sorting them all, since stars in one column are less than a cell apart and G is 2 cells or more.)
+const laneXs = [], lcN = new Uint32Array(RC + 2), lcLo = new Float64Array(RC + 2), lcHi = new Float64Array(RC + 2);
 function laneClusters(xs, G) {
-  xs.sort((p, q) => p - q);
-  const out = [];
+  const out = []; if (!xs.length) return out;
+  let mn = Infinity; for (let i = 0; i < xs.length; i++) if (xs[i] < mn) mn = xs[i];
+  const c0 = Math.floor(mn / CELL); let top = 0;
+  lcN.fill(0);
   for (let i = 0; i < xs.length; i++) {
-    if (!out.length || xs[i] - out[out.length - 1][2] > G) out.push([0, xs[i], xs[i]]);
-    const c = out[out.length - 1]; c[0]++; c[2] = xs[i];
+    const x = xs[i], k = Math.min(RC + 1, Math.floor(x / CELL) - c0);
+    if (!lcN[k]++) { lcLo[k] = x; lcHi[k] = x; } else { if (x < lcLo[k]) lcLo[k] = x; if (x > lcHi[k]) lcHi[k] = x; }
+    if (k > top) top = k;
+  }
+  for (let k = 0; k <= top; k++) {
+    if (!lcN[k]) continue;
+    if (!out.length || lcLo[k] - out[out.length - 1][2] > G) out.push([0, lcLo[k], lcLo[k]]);
+    const c = out[out.length - 1]; c[0] += lcN[k]; c[2] = lcHi[k];
   }
   return out;
 }
@@ -3203,7 +3295,15 @@ function hunterPick(d) {
     return [best, bd];
   };
   let best = -1, bd = Infinity;
-  for (let r = 0; r < NREG; r++) if (unlocked[r] && regionRares[r].length) { const [c, dd] = near(regionRares[r], false); if (c >= 0 && dd < bd) { bd = dd; best = c; } }
+  // nearest sectors first (by how far away their nearest edge is): once a sector is further off than the best find so far,
+  // no sector after it can hold a nearer one, so the search stops there instead of checking every discovery everywhere
+  const SS = RC * CELL, order = [];
+  for (let r = 0; r < NREG; r++) if (unlocked[r] && regionRares[r].length) {
+    const x0 = (r % REG) * SS, y0 = ((r / REG) | 0) * SS, ex = Math.max(x0 - d.x, 0, d.x - x0 - SS), ey = Math.max(y0 - d.y, 0, d.y - y0 - SS);
+    order.push([ex * ex + ey * ey, r]);
+  }
+  order.sort((a, b) => a[0] - b[0]);
+  for (const [e, r] of order) { if (e > bd) break; const [c, dd] = near(regionRares[r], false); if (c >= 0 && dd < bd) { bd = dd; best = c; } }
   if (best >= 0) return best;
   let reg = sectorOf(d).reg;
   if (!unlocked[reg] || !regionSpecAlive[reg]) {
@@ -3333,7 +3433,8 @@ const pref = { ui: 100, bright: 100, hdr: false };   // (and fxv: visual effects
 try { Object.assign(pref, JSON.parse(localStorage.getItem('obs-settings') || '{}')); } catch (e) {}
 pref.ui = Math.min(200, Math.max(60, +pref.ui || (window.steam && window.steam.deck ? 130 : 100)));   // (on a Steam Deck's small screen the interface starts bigger)
 if (window.steam && window.steam.deck) document.body.classList.add('deck');
-pref.bright = Math.min(400, Math.max(50, +pref.bright || 100)); pref.hdr = !!pref.hdr; pref.swapMouse = !!pref.swapMouse;   // swapMouse: the mouse buttons swapped, see mBtn
+pref.bright = Math.min(400, Math.max(50, +pref.bright || 100)); pref.hdr = !!pref.hdr; pref.swapMouse = !!pref.swapMouse;
+pref.touch = pref.touchPicked && pref.touch === 'joy' ? 'joy' : 'drag';   // one finger on a touch screen: 'drag' (the default) the cursor stays in the middle and the finger moves the galaxy, 'joy' a joystick moves the cursor (only once picked in Settings: touchPicked)   // swapMouse: the mouse buttons swapped, see mBtn
 // effects: pref.fxv = how strongly they show, 0 (off) to 100% (full); the old setting (fx: 0 off, 1 reduced, 2 full) carries over
 if (pref.fxv === undefined) pref.fxv = [0, 50, 100][+pref.fx] ?? 100;
 pref.fxv = Math.min(100, Math.max(0, Math.round(+pref.fxv) || 0)); delete pref.fx;
@@ -3371,7 +3472,9 @@ function crtWarp(x, y) {
   return [(cx * (1 + CRT_K * cy * cy) / (1 + CRT_K) + 1) / 2 * W, (cy * (1 + CRT_K * cx * cx) / (1 + CRT_K) + 1) / 2 * H];
 }
 function postInit() {
-  const c = document.getElementById('post'), gl = c.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false });
+  const c = document.getElementById('post'), opts = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false };
+  let gl = c.getContext('webgl2', opts); const gl2 = !!gl;   // (WebGL2 draws the stars too, see gs; plain WebGL only the effects)
+  if (!gl) gl = c.getContext('webgl', opts);
   if (!gl) { post.failed = true; return false; }
   const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
   try {
@@ -3383,14 +3486,15 @@ precision highp float;
 precision mediump float;
 #endif
 uniform sampler2D t; uniform vec2 res; uniform float k, ca, crt; varying vec2 v;
+vec3 S(vec2 uv) { return texture2D(t, uv).rgb; }
 void main() {
   vec2 c = v * 2.0 - 1.0; float r2 = dot(c, c);
   vec2 w = c * (1.0 + k * c.yx * c.yx) / (1.0 + k);  // the curved screen (k = 0: flat), corners pinned so it fills the window
   vec2 uv = w * 0.5 + 0.5, d = w * ca;               // chromatic aberration: red one way, blue the other, more toward the edges
-  vec3 col = vec3(texture2D(t, uv + d).r, texture2D(t, uv).g, texture2D(t, uv - d).b);
+  vec3 col = ca > 0.0 ? vec3(S(uv + d).r, S(uv).g, S(uv - d).b) : S(uv);
   if (crt > 0.5) {
     vec2 px = 1.5 / res;                              // a soft glow: the picture's light spreading a little
-    vec3 glow = texture2D(t, uv + vec2(px.x, 0.0)).rgb + texture2D(t, uv - vec2(px.x, 0.0)).rgb + texture2D(t, uv + vec2(0.0, px.y)).rgb + texture2D(t, uv - vec2(0.0, px.y)).rgb;
+    vec3 glow = S(uv + vec2(px.x, 0.0)) + S(uv - vec2(px.x, 0.0)) + S(uv + vec2(0.0, px.y)) + S(uv - vec2(0.0, px.y));
     col += glow * 0.06;
     float m = mod(floor(gl_FragCoord.x), 3.0);       // phosphor stripes, one pixel each
     vec3 mask = m < 0.5 ? vec3(1.14, 0.9, 0.9) : m < 1.5 ? vec3(0.9, 1.14, 0.9) : vec3(0.9, 0.9, 1.14);
@@ -3399,31 +3503,174 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr);
+    gl.useProgram(pr); post.prog = pr;
+    if (gl2) { post.vao = gl.createVertexArray(); gl.bindVertexArray(post.vao); }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
     post.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, post.tex);
     for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     post.u = { res: gl.getUniformLocation(pr, 'res'), k: gl.getUniformLocation(pr, 'k'), ca: gl.getUniformLocation(pr, 'ca'), crt: gl.getUniformLocation(pr, 'crt') };
+    post.ap = ap;
+    if (gl2) gl.bindVertexArray(null);
   } catch (e) { console.warn('screen effects unavailable:', e.message); post.failed = true; return false; }
+  if (gl2) try { gsInit(gl); } catch (e) { console.warn('stars through WebGL unavailable:', e.message); gs.prog = null; }
   c.addEventListener('webglcontextlost', ev => { ev.preventDefault(); post.failed = true; postShow(false); });   // (the graphics driver reset: the effects switch off)
   post.gl = gl; post.cv = c; return true;
 }
 function postShow(on) { if (post.shown === on) return; post.shown = on; document.getElementById('post').style.display = on ? 'block' : 'none'; }
 // each frame of play, after the galaxy is drawn: the finished picture through the effects
 function postFrame() {
-  if (!postWant()) { postShow(false); return; }
+  // (brighter than 100% with the stars here: through the effects pass too, which brightens the 2D canvas and the stars
+  // together; the 2D canvas brightening itself would turn its see-through dark parts, like the covers of locked sectors, solid)
+  const stars = gs.on, want = postWant() || (stars && pref.bright > 100);   // (see the joining pass in gsInit)
+  if (!want && !stars) { postShow(false); return; }
   if (!post.gl && !postInit()) { postShow(false); refreshSettings(); return; }
   const gl = post.gl, c = post.cv;
   if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+  if (!want) {   // no effects: the stars alone, under the 2D canvas
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gsDraw(gl, c.width, c.height);
+    postUnder(true); postShow(true); return;
+  }
+  // effects: the 2D canvas's picture; with the stars here, first the stars into a picture of their own and the 2D canvas
+  // laid over them (times the brightness above 100%) into one finished picture, as the 2D canvas used to hold it all
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, post.tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); } catch (e) { post.failed = true; postShow(false); return; }
+  let src = post.tex;
+  if (stars) {
+    if (gs.fw !== c.width || gs.fh !== c.height) {
+      gs.fw = c.width; gs.fh = c.height;
+      for (const [t, fb] of [[gs.ftex, gs.fbo], [gs.ctex, gs.cfbo]]) {
+        gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gs.fw, gs.fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gs.fbo); gsDraw(gl, c.width, c.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gs.cfbo); gl.viewport(0, 0, c.width, c.height);
+    gl.useProgram(gs.comp); gl.bindVertexArray(post.vao);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gs.ftex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, post.tex);
+    gl.uniform1f(gs.cu.gain, Math.max(1, Math.min(2, pref.bright / 100)));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    src = gs.ctex;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(post.prog); if (post.vao) gl.bindVertexArray(post.vao);
   gl.viewport(0, 0, c.width, c.height);
-  try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cv); } catch (e) { post.failed = true; postShow(false); return; }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
   gl.uniform2f(post.u.res, c.width, c.height); gl.uniform1f(post.u.k, pref.crt ? CRT_K : 0); gl.uniform1f(post.u.ca, pref.chroma ? CHROMA : 0); gl.uniform1f(post.u.crt, pref.crt ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  postShow(true);
+  if (post.vao) gl.bindVertexArray(null);
+  postUnder(false); postShow(true);
 }
-function screenFx() { document.body.classList.toggle('scan', pref.scan); if (!postWant()) postShow(false); }   // (scanlines at once; the others with the next frame)
+// #post under the 2D canvas (stars only) or over it (the finished picture through the effects): its place among the
+// page's elements decides which (both are fixed, full window, in page order)
+function postUnder(on) { if (post.under === on) return; post.under = on; if (on) cv.before(post.cv); else cv.after(post.cv); }
+
+// ---- the stars through WebGL. In play the black background, the sector borders and every star go into one list of
+// squares (see render) that is drawn on #post in a single step: tens of thousands of separate drawImage / fillRect calls on
+// the 2D canvas were most of a frame's work. The 2D canvas is then see-through with everything else on top. With CRT or
+// chromatic aberration on, the stars go into a picture of their own and the effects pass lays the 2D canvas over them;
+// with both off, #post simply sits under the 2D canvas. HDR output (the stars would lose their extra brightness) or no
+// WebGL2 keeps the old way: everything on the 2D canvas.
+// Each square: x, y, width, height in canvas pixels, then four numbers, then its kind: 0 a star picture (the four numbers
+// are where it is in the texture of star pictures, in its pixels), 1 a solid colour (red, green, blue, alpha) with soft edges.
+const gs = { f: new Float32Array(9 * 32768), n: 0, on: false, prog: null, vao: null, buf: null, atlas: null, atlasOf: null, fbo: null, ftex: null, fw: 0, fh: 0, u: null, rgb: new Map() };
+const gsReady = () => { if (!post.gl && !post.failed) postInit(); return !!(post.gl && gs.prog) && !post.failed; };
+function gsPush(x, y, w, h, a, b, c, d, m) {
+  let f = gs.f; const o = gs.n * 9;
+  if (o + 9 > f.length) { const g = new Float32Array(f.length * 2); g.set(f); gs.f = f = g; }
+  f[o] = x; f[o + 1] = y; f[o + 2] = w; f[o + 3] = h; f[o + 4] = a; f[o + 5] = b; f[o + 6] = c; f[o + 7] = d; f[o + 8] = m; gs.n++;
+}
+function gsRGB(css) {   // a CSS colour as [red, green, blue], 0 to 1
+  let v = gs.rgb.get(css);
+  if (!v) { const n = dotColor(css); v = [(n & 255) / 255, ((n >>> 8) & 255) / 255, ((n >>> 16) & 255) / 255]; gs.rgb.set(css, v); }
+  return v;
+}
+function gsRect(x, y, w, h, css) {   // a solid bar in view units (cut to the window: the galaxy's edge can be far off it)
+  const c = gsRGB(css), Wd = cv.width + 2, Hd = cv.height + 2;
+  let xa = x * dpr, ya = y * dpr, xb = (x + w) * dpr, yb = (y + h) * dpr;
+  if (xb < -2 || yb < -2 || xa > Wd || ya > Hd) return;
+  if (xa < -2) xa = -2; if (ya < -2) ya = -2; if (xb > Wd) xb = Wd; if (yb > Hd) yb = Hd;
+  gsPush(xa, ya, xb - xa, yb - ya, c[0], c[1], c[2], 1, 1);
+}
+function gsAtlas(spr) {   // the star pictures (5 tints x 4 kinds) side by side in one texture
+  const gl = post.gl, cell = Math.max(...spr.flat().map(p => p.width)), a = document.createElement('canvas');
+  a.width = cell * spr.length; a.height = cell * spr[0].length;
+  const g = a.getContext('2d');
+  spr.forEach((row, i) => row.forEach((p, j) => { p._ax = i * cell; p._ay = j * cell; g.drawImage(p, p._ax, p._ay); }));
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gs.atlas);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a);
+  gl.activeTexture(gl.TEXTURE0);
+  gs.atlasOf = spr;
+}
+function gsInit(gl) {
+  const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+layout(location = 0) in vec2 corner;   // the corners of a square, 0 to 1
+layout(location = 1) in vec4 rect;     // where it goes, canvas pixels: x, y, width, height
+layout(location = 2) in vec4 data;     // star picture: where in the texture; solid: its colour
+layout(location = 3) in float kind;
+uniform vec2 res;
+out vec2 vp, vt; flat out vec4 vd, vr; flat out float vk;
+void main() {
+  float e = kind > 0.5 ? 1.0 : 0.0;    // solid squares: a pixel more each side, for their soft edges
+  vec2 p = rect.xy - e + corner * (rect.zw + 2.0 * e);
+  vp = p; vt = mix(data.xy, data.zw, corner); vd = data; vr = vec4(rect.xy, rect.xy + rect.zw); vk = kind;
+  gl_Position = vec4(p.x / res.x * 2.0 - 1.0, 1.0 - p.y / res.y * 2.0, 0.0, 1.0);
+}`));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+uniform sampler2D atlas;
+in vec2 vp, vt; flat in vec4 vd, vr; flat in float vk;
+out vec4 o;
+void main() {
+  if (vk < 0.5) o = texelFetch(atlas, ivec2(floor(vt)), 0);   // a star picture, pixel for pixel
+  else {   // a solid square: how much of this pixel it covers (its edges soft, as the 2D canvas draws them: a corner pixel
+           // of a square a pixel or more across gets the lesser of its two edges, not their product)
+    vec2 a = clamp(min(vp + 0.5, vr.zw) - max(vp - 0.5, vr.xy), 0.0, 1.0), sz = vr.zw - vr.xy;
+    float c = (sz.x >= 1.0 && sz.y >= 1.0 ? min(a.x, a.y) : a.x * a.y) * vd.a; o = vec4(vd.rgb * c, c);
+  }
+}`));
+  gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  gs.u = { res: gl.getUniformLocation(pr, 'res'), atlas: gl.getUniformLocation(pr, 'atlas') };
+  gs.vao = gl.createVertexArray(); gl.bindVertexArray(gs.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gs.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, gs.buf);
+  for (const [l, n, off] of [[1, 4, 0], [2, 4, 16], [3, 1, 32]]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 36, off); gl.vertexAttribDivisor(l, 1); }
+  gl.bindVertexArray(null);
+  const tex = filt => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, filt], [gl.TEXTURE_MAG_FILTER, filt], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v); return t; };
+  gs.atlas = tex(gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  gs.ftex = tex(gl.LINEAR); gs.fbo = gl.createFramebuffer(); gs.ctex = tex(gl.LINEAR); gs.cfbo = gl.createFramebuffer();
+  // the 2D canvas laid over the stars, times the brightness above 100%, each pixel at most white: one finished picture
+  // for the effects (the 2D canvas brightening itself would turn its see-through dark parts, like locked sectors' covers, solid)
+  const cp = gl.createProgram();
+  gl.attachShader(cp, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main() { v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
+  gl.attachShader(cp, sh(gl.FRAGMENT_SHADER, `precision highp float;
+uniform sampler2D t, st; uniform float gain; varying vec2 v;
+void main() { vec4 a = texture2D(t, v); gl_FragColor = vec4(min(vec3(1.0), (a.rgb + texture2D(st, v).rgb * (1.0 - a.a)) * gain), 1.0); }`));
+  gl.bindAttribLocation(cp, post.ap, 'p');   // (the same corners as the effects pass)
+  gl.linkProgram(cp); if (!gl.getProgramParameter(cp, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(cp));
+  gl.useProgram(cp); gl.uniform1i(gl.getUniformLocation(cp, 't'), 0); gl.uniform1i(gl.getUniformLocation(cp, 'st'), 1);
+  gs.cu = { gain: gl.getUniformLocation(cp, 'gain') }; gs.comp = cp;
+  gl.bindTexture(gl.TEXTURE_2D, post.tex);
+  gs.prog = pr;
+}
+function gsDraw(gl, w, h) {   // the black background and this frame's squares, into the framebuffer that is bound
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (!gs.n) return;
+  gl.useProgram(gs.prog); gl.bindVertexArray(gs.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gs.buf); gl.bufferData(gl.ARRAY_BUFFER, gs.f.subarray(0, gs.n * 9), gl.STREAM_DRAW);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, gs.atlas); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform2f(gs.u.res, w, h); gl.uniform1i(gs.u.atlas, 2);   // (brightness: darker than 100% the 2D canvas's dark veil covers the stars too; brighter, see postFrame)
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gs.n);
+  gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+function screenFx() { document.body.classList.toggle('scan', pref.scan); if (!postWant() && !gs.on) postShow(false); }   // (scanlines at once; the others with the next frame)
 screenFx();
 // W and H are the view size in "1080p units": every window shows the same amount of galaxy as a 1920x1080 one
 // (same area; a wider window shows more to the sides and less up and down). VS = real pixels per such unit.
@@ -3581,6 +3828,10 @@ cv.addEventListener('wheel', e => {
 // dragging away from that spot moves the cursor (the collecting circle) that way, faster the further out; past the ring's
 // edge the ring follows the finger, so turning back answers at once. Two fingers move the camera and pinch to zoom, both
 // at once. A quick tap clicks where it lands (the hangar, sending selected helpers there); the cursor stays where it is.
+// Or, chosen in Settings ("Drag the galaxy"): the cursor stays in the middle of the screen and one finger moves the galaxy
+// under it, the way a map is dragged; no joystick.
+const touchDrag = () => pref.touch === 'drag';
+let pan = null;   // drag the galaxy: { id, x, y } the finger moving it, where it was last
 const JOY_R = 56;   // the ring's radius, in CSS pixels (about the same size under a finger on any screen)
 const touches = new Map(); let pinch = null, joy = null, tap = null;
 const joyOn = () => started && !$('hangarBox').classList.contains('show');
@@ -3591,6 +3842,7 @@ function joyShow() {
   $('joyKnob').style.transform = `translate(${joy.x.toFixed(1)}px, ${joy.y.toFixed(1)}px)`;
 }
 function joyTick(dt) {   // every frame: the cursor moves the way the knob is pushed
+  if (touchDrag() && (document.body.classList.contains('touchy') || document.body.classList.contains('tapbig')) && joyOn()) { mx = W / 2; my = H / 2; inside = true; }   // drag the galaxy: the cursor in the middle
   if (!joy) return;
   if (!joyOn()) { joy = null; joyShow(); return; }
   const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy), DZ = 6;
@@ -3612,9 +3864,12 @@ cv.addEventListener('pointerdown', e => {
   if (pad.on) padOff();
   if (touches.size === 1 && joyOn()) {
     tap = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now() };
-    joy = { id: e.pointerId, bx: e.clientX, by: e.clientY, x: e.clientX, y: e.clientY };
-    if (!inside) { mx = W / 2; my = H / 2; inside = true; }   // (no cursor yet: it starts in the middle)
-  } else tap = joy = null;   // a second finger: the camera instead
+    if (touchDrag()) { pan = { id: e.pointerId, x: e.clientX, y: e.clientY }; joy = null; mx = W / 2; my = H / 2; inside = true; }
+    else {
+      joy = { id: e.pointerId, bx: e.clientX, by: e.clientY, x: e.clientX, y: e.clientY };
+      if (!inside) { mx = W / 2; my = H / 2; inside = true; }   // (no cursor yet: it starts in the middle)
+    }
+  } else tap = joy = pan = null;   // a second finger: the camera instead
   joyShow();
 });
 cv.addEventListener('pointermove', e => {
@@ -3623,6 +3878,10 @@ cv.addEventListener('pointermove', e => {
   touchAt = performance.now(); t.x = e.clientX; t.y = e.clientY;
   if (touches.size === 1) {   // (a finger left over from two does nothing until it is lifted)
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 12) tap = null;
+    if (pan && pan.id === e.pointerId) {   // drag the galaxy: it moves with the finger, the cursor stays in the middle
+      camX = Math.min(WORLD, Math.max(0, camX - (e.clientX - pan.x) / VS / zoom)); camY = Math.min(WORLD, Math.max(0, camY - (e.clientY - pan.y) / VS / zoom));
+      pan.x = e.clientX; pan.y = e.clientY;
+    }
     if (joy && joy.id === e.pointerId) {
       joy.x = e.clientX; joy.y = e.clientY;
       const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy);
@@ -3642,6 +3901,7 @@ cv.addEventListener('pointermove', e => {
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => {
   if (e.pointerType !== 'touch') return;
   touches.delete(e.pointerId); pinch = null;
+  if (pan && pan.id === e.pointerId) pan = null;
   if (joy && joy.id === e.pointerId) { joy = null; joyShow(); }
   if (tap && tap.id === e.pointerId) {
     const q = tap; tap = null;
@@ -3743,6 +4003,7 @@ function padSnap(dx, dy) {
   return false;
 }
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touchy'); }, true);
+{ const mq = matchMedia('(pointer: coarse)'), set = () => document.body.classList.toggle('tapbig', mq.matches); set(); try { mq.addEventListener('change', set); } catch (e) {} }   // bigger tap targets on touch screens
 addEventListener('mousemove', e => {
   if (e.isTrusted && !(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) && performance.now() - touchAt > 1000 && Math.abs(e.movementX) + Math.abs(e.movementY) > 3) document.body.classList.remove('touchy');
 }, true);
@@ -3919,6 +4180,67 @@ addEventListener('mouseup', e => {
   }
   mStart = null; mBoxing = false; renderMini();
 });
+// Touch on the minimap: two fingers pinch to zoom it (toward the spot between them), one finger moves it, and a quick
+// tap works like a click (sends the selected helpers there, or jumps the camera there).
+const mTouch = new Map(); let mPinch = null, mTap = null;
+function miniBox() {   // the minimap on screen (a WebView before Chrome 128 gives a CSS-zoomed box's place unzoomed)
+  const b = mini.getBoundingClientRect(); let k = 1;
+  if (+((navigator.userAgent.match(/Chrome\/(\d+)/) || [0, 999])[1]) < 128) for (let a = mini; a; a = a.parentElement) k *= parseFloat(getComputedStyle(a).zoom) || 1;
+  return { l: b.left * k, t: b.top * k, w: b.width * k || 1, h: b.height * k || 1 };
+}
+const mFrac = e => { const b = miniBox(); return { x: (e.clientX - b.l) / b.w, y: (e.clientY - b.t) / b.h }; };
+mini.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  e.preventDefault(); try { mini.setPointerCapture(e.pointerId); } catch (er) {}
+  mTouch.set(e.pointerId, mFrac(e)); mPinch = null;
+  mTap = mTouch.size === 1 ? { id: e.pointerId, ...mFrac(e), at: performance.now() } : null;
+});
+mini.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'touch' || !mTouch.has(e.pointerId)) return;
+  const p = mFrac(e), old = mTouch.get(e.pointerId); mTouch.set(e.pointerId, p);
+  if (mTouch.size === 1) {
+    if (mTap) { const b = miniBox(); if (Math.hypot((p.x - mTap.x) * b.w, (p.y - mTap.y) * b.h) > 8) mTap = null; }
+    if (!mTap) { const sp = mSpan(); mvx -= (p.x - old.x) * sp; mvy -= (p.y - old.y) * sp; mClamp(); renderMini(); }   // one finger: the minimap moves with it
+    return;
+  }
+  const [a, b] = mTouch.values(), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, d = Math.max(0.01, Math.hypot(a.x - b.x, a.y - b.y));
+  if (mPinch) {   // the galaxy spot between the fingers stays between them
+    const wx = mvx + mPinch.cx * mSpan(), wy = mvy + mPinch.cy * mSpan();
+    mz = Math.min(MZ_MAX, Math.max(1, mz * d / mPinch.d)); if (mz < 1.04) mz = 1;
+    mvx = wx - cx * mSpan(); mvy = wy - cy * mSpan(); mClamp(); renderMini();
+  }
+  mPinch = { cx, cy, d };
+});
+for (const t of ['pointerup', 'pointercancel']) mini.addEventListener(t, e => {
+  if (e.pointerType !== 'touch' || !mTouch.has(e.pointerId)) return;
+  mTouch.delete(e.pointerId); mPinch = null;
+  if (t === 'pointerup' && mTap && mTap.id === e.pointerId && performance.now() - mTap.at < 400) {   // a quick tap: a click there
+    const sp = mSpan(), x = Math.min(WORLD, Math.max(0, mvx + mTap.x * sp)), y = Math.min(WORLD, Math.max(0, mvy + mTap.y * sp));
+    const sel = drones.filter(d => d.sel);
+    if (sel.length) { orderMove(sel, x, y); for (const d of sel) d.sel = false; }
+    else { camX = x; camY = y; }
+    renderMini();
+  }
+  mTap = null;
+});
+// the zoom slider beside the minimap (touch screens): bottom = the whole galaxy, top = a single sector, zooming
+// around the middle of what the minimap shows
+const mzToSlider = () => Math.round(Math.log(mz) / Math.log(MZ_MAX) * 1000);
+document.getElementById('miniZoomIn').addEventListener('input', e => {
+  const cx = mvx + mSpan() / 2, cy = mvy + mSpan() / 2;
+  mz = Math.min(MZ_MAX, Math.max(1, Math.pow(MZ_MAX, +e.target.value / 1000)));
+  mvx = cx - mSpan() / 2; mvy = cy - mSpan() / 2; mClamp(); renderMini();
+});
+function placeMiniZoom() {   // beside the minimap (on its right, or on its left when the minimap is on the right half), as tall as it
+  const z = $('miniZoom'), on = started && (document.body.classList.contains('tapbig') || document.body.classList.contains('touchy'))
+    && !document.body.classList.contains('uiOff') && !document.body.classList.contains('hudedit') && getComputedStyle(mini).display !== 'none';
+  z.classList.toggle('on', on); if (!on) return;
+  const b = miniBox(), L = b.l, T = b.t, R = b.l + b.w, H = b.h;
+  z.style.top = T + 'px'; z.style.height = H + 'px';
+  z.style.left = (L > innerWidth / 2 ? L - 8 - 38 : R + 8) + 'px';
+  if (document.activeElement !== $('miniZoomIn')) $('miniZoomIn').value = mzToSlider();
+}
+setInterval(placeMiniZoom, 250); addEventListener('resize', placeMiniZoom);
 
 // ---------------------------------------------------------------- UI
 const $ = id => document.getElementById(id);
@@ -4332,7 +4654,14 @@ const HG = [{ group: 'Hangar', kind: -2 }, { group: 'Sweepers', kind: 1, one: 's
 for (const p of HG) { p.head = DEFS.find(d => d.group === p.group && d.head); p.defs = DEFS.filter(d => d.group === p.group); }
 let hgPage = 0, hgWheelAt = 0;
 function hgStep(dir) { hgPage = (hgPage + dir + HG.length) % HG.length; sfx('order'); refreshUI(); }
-function openHangar() { $('hangarBox').classList.add('show'); for (const d of drones) d.sel = false; sfx('order'); refreshUI(); }
+function openHangar() { hgFit(); $('hangarBox').classList.add('show'); for (const d of drones) d.sel = false; sfx('order'); refreshUI(); }
+function hgFit() {   // a phone held sideways (a touch screen, short and wide): the phone layout, as big as the screen lets it be
+  const box = $('hangarBox'), ph = document.body.classList.contains('tapbig') && innerHeight < 600 && innerWidth > innerHeight;
+  box.classList.toggle('phone', ph);
+  if (ph) box.style.setProperty('--hgz', Math.min(1.6, Math.max(0.6, Math.min(1, innerHeight / 390, innerWidth / 760) * hudS('pop'))).toFixed(3));
+  $('hgTip').textContent = ph || document.body.classList.contains('tapbig') ? 'Swipe the picture, or tap the arrows, to look through your helpers. They change as you upgrade them.'
+    : 'Scroll over the picture, or use the arrows, to look through your helpers. They change as you upgrade them.';
+}
 function renderHangar() {
   const p = HG[hgPage], open = visible(p.head), cvs = $('hgCv'), g = cvs.getContext('2d'), w = cvs.width / 2, h = cvs.height / 2;   // drawn at twice the size, for sharp detail
   const owned = p.kind < 0 ? drones.length : drones.filter(d => d.kind === p.kind).length, making = p.kind < 0 ? buildQ.length : buildQ.filter(q => q.kind === p.kind).length;
@@ -6686,7 +7015,7 @@ function refreshModes() {
 // the main menu's pages: 'main' (Continue, New world, Galaxies, join, Settings, Close game), 'worlds' (your worlds) and 'new'
 function titleView(v) {
   $('title').dataset.view = v; titleMsg('');
-  if (v === 'new') { $('newName').value = ''; $('newName').focus(); refreshModes(); }
+  if (v === 'new') { $('newName').value = ''; if (!document.body.classList.contains('tapbig')) $('newName').focus(); refreshModes(); }   // (not on a touch screen: the keyboard would pop up over the whole menu)
 }
 const worldInfo = s => modeName(s.mode) + (s.mode === 'infinite' && s.gal ? ' · Galaxy ' + s.gal : '') + ' · ' + (s.pct == null ? 'imported' : ((s.pct || 0) * 100).toFixed(s.pct >= 0.1 ? 1 : 3) + '% collected');
 function setupTitle() {
@@ -6842,6 +7171,7 @@ function exitToMenu() {
 $('endNew').onclick = exitToMenu;
 $('endStore').onclick = () => { if (window.steam && window.steam.store) window.steam.store(); };
 $('detail').onclick = e => { const b = e.target.closest('[data-det]'); if (b) setDetail(b.dataset.det); };
+$('touchMode').onclick = e => { const b = e.target.closest('[data-tm]'); if (!b) return; pref.touch = b.dataset.tm; pref.touchPicked = true; savePref(); joy = pan = null; joyShow(); refreshSettings(); };
 $('btnSfx').onclick = () => { audioPref.sfx = !audioPref.sfx; applyAudioPref(); };
 $('btnMusic').onclick = () => { audioPref.music = !audioPref.music; applyAudioPref(); };
 $('volSfx').oninput = e => { audioPref.sfxVol = +e.target.value; applyAudioPref(); };
@@ -6852,6 +7182,7 @@ applyAudioPref();
 $('reset').onclick = exitToMenu;
 setInterval(save, 30000);
 addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });   // a phone can close an app in the background without warning
 
 // ---------------------------------------------------------------- rendering
 const TYPE_RGB = TYPES.map(t => [1, 3, 5].map(k => parseInt(t.col.slice(k, k + 2), 16)).join(','));
@@ -7370,23 +7701,79 @@ function setDetail(p) {
 }
 setDetail(pref.stars === 'low' ? 'low' : 'auto');
 const fancy = [], far = [[], [], [], [], [], []], rareDots = []; let lodVis = 0;   // far: one list per star tint, the last one for comets
+// (very far out: the dots picked for the view, kept while the camera stays put; see render)
+// (very far out: each sector's comets in the order of the hash that thins them out, with those hashes; made when first
+// needed. The comets never change, so a frame takes only the start of the list, the ones shown)
+const cometSorted = [];
+function cometsOf(r) {
+  let e = cometSorted[r];
+  if (!e) {
+    const cs = regionSpecials[r].filter(c => cellSpec(c) === 1).map(c => [hash32(c ^ 0x2f6b1d3), c]).sort((a, b) => a[0] - b[0]);
+    e = cometSorted[r] = { h: Float64Array.from(cs, x => x[0]), c: Int32Array.from(cs, x => x[1]) };
+  }
+  return e;
+}
+const lodC = { key: '', at: 0, far: [[], [], [], [], [], []], fancy: [], rare: [], inst: null };   // (inst: the same dots as squares for WebGL)
+// Very far out (tens of thousands of dots on whole pixels) the dots are written straight into a picture of their own, one
+// number per pixel, and that goes onto the screen in one step: far faster than drawing them one square at a time. The
+// picture is cleared again right after (only the pixels that were set), so it is empty for the next frame.
+const dotBuf = { cv: null, g: null, img: null, px: null, col: [] };
+function dotColor(css) {   // a colour as one pixel's number (red in the lowest byte)
+  const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d');
+  g.fillStyle = css; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data;
+  return ((255 << 24) | (d[2] << 16) | (d[1] << 8) | d[0]) >>> 0;
+}
+function drawFarDots(F) {   // F: the dot lists, one per tint (far, or the ones kept from a moment ago)
+  const B = dotBuf, w = cv.width, h = cv.height;
+  if (!B.cv) { B.cv = document.createElement('canvas'); B.g = B.cv.getContext('2d'); for (let k = 0; k < F.length; k++) B.col[k] = dotColor(k < TINTS.length ? TINTS[k] : TYPES[1].col); }
+  if (B.cv.width !== w || B.cv.height !== h || !B.img) { B.cv.width = w; B.cv.height = h; B.img = B.g.createImageData(w, h); B.px = new Uint32Array(B.img.data.buffer); }
+  const px = B.px; let bx0 = w, by0 = h, bx1 = 0, by1 = 0;
+  const paint = on => {
+    for (let k = 0; k < F.length; k++) {
+      const f = F[k], c = on ? B.col[k] : 0;
+      for (let j = 0; j < f.length; j += 3) {
+        const z = f[j + 2], n = Math.max(1, Math.round(z * dpr)), x0 = Math.round((f[j] - z / 2) * dpr), y0 = Math.round((f[j + 1] - z / 2) * dpr);
+        const xa = x0 < 0 ? 0 : x0, xb = x0 + n > w ? w : x0 + n, ya = y0 < 0 ? 0 : y0, yb = y0 + n > h ? h : y0 + n;
+        if (xa >= xb || ya >= yb) continue;
+        for (let y = ya; y < yb; y++) for (let o = y * w + xa, e = y * w + xb; o < e; o++) px[o] = c;
+        if (on) { if (xa < bx0) bx0 = xa; if (xb > bx1) bx1 = xb; if (ya < by0) by0 = ya; if (yb > by1) by1 = yb; }
+      }
+    }
+  };
+  paint(true);
+  if (bx1 > bx0 && by1 > by0) {
+    B.g.putImageData(B.img, 0, 0, bx0, by0, bx1 - bx0, by1 - by0);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(B.cv, bx0, by0, bx1 - bx0, by1 - by0, bx0, by0, bx1 - bx0, by1 - by0); ctx.restore();
+  }
+  paint(false);
+}
 function render(time) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); stationSpin = time * 0.1; hpUpdate();
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);   // true black: on an OLED screen these pixels are off
+  const G = gs.on = started && !hdrOn && gsReady(); gs.n = 0;   // the black, the borders and the stars through WebGL (see gs)
+  if (G) ctx.clearRect(0, 0, W, H);   // (see-through: the stars are under this canvas)
+  else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }   // true black: on an OLED screen these pixels are off
   const hw = W / 2, hh = H / 2;
   const x0 = camX - hw / zoom, x1 = camX + hw / zoom, y0 = camY - hh / zoom, y1 = camY + hh / zoom;
 
-  // sector borders
-  ctx.strokeStyle = '#3a5a94'; ctx.lineWidth = 3; ctx.beginPath();
+  // sector borders, and the edge of the galaxy
   const RS = RC * CELL;
-  for (let g = RS; g < WORLD; g += RS) {
-    if (g > x0 && g < x1) { const sx = (g - camX) * zoom + hw; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
-    if (g > y0 && g < y1) { const sy = (g - camY) * zoom + hh; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+  if (G) {   // (the same lines as bars)
+    for (let g = RS; g < WORLD; g += RS) {
+      if (g > x0 && g < x1) gsRect((g - camX) * zoom + hw - 1.5, 0, 3, H, '#3a5a94');
+      if (g > y0 && g < y1) gsRect(0, (g - camY) * zoom + hh - 1.5, W, 3, '#3a5a94');
+    }
+    const ex = (0 - camX) * zoom + hw, ey = (0 - camY) * zoom + hh, ew = WORLD * zoom;
+    gsRect(ex - 1, ey - 1, ew + 2, 2, '#3a4a66'); gsRect(ex - 1, ey + ew - 1, ew + 2, 2, '#3a4a66'); gsRect(ex - 1, ey - 1, 2, ew + 2, '#3a4a66'); gsRect(ex + ew - 1, ey - 1, 2, ew + 2, '#3a4a66');
+  } else {
+    ctx.strokeStyle = '#3a5a94'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let g = RS; g < WORLD; g += RS) {
+      if (g > x0 && g < x1) { const sx = (g - camX) * zoom + hw; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+      if (g > y0 && g < y1) { const sy = (g - camY) * zoom + hh; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#3a4a66'; ctx.lineWidth = 2;
+    ctx.strokeRect((0 - camX) * zoom + hw, (0 - camY) * zoom + hh, WORLD * zoom, WORLD * zoom);
   }
-  ctx.stroke();
-  // edge of the galaxy
-  ctx.strokeStyle = '#3a4a66'; ctx.lineWidth = 2;
-  ctx.strokeRect((0 - camX) * zoom + hw, (0 - camY) * zoom + hh, WORLD * zoom, WORLD * zoom);
   drawPetals(hw, hh);   // Orchid's Petal Storm blooms behind the stars
 
   // objects
@@ -7401,6 +7788,7 @@ function render(time) {
   if (!huge) for (let cy = cy0; cy <= cy1; cy++) for (let c = cy * GW + cx0, e = cy * GW + cx1; c <= e; c++) vis += POP[mask[c]];
   wasDetailed = !huge && !lowDetail && vis <= (wasDetailed ? 11000 : 9000);
   const detailed = wasDetailed, spr = detailed ? starSprites(s * 5 * dpr) : null;
+  if (G && spr && gs.atlasOf !== spr) gsAtlas(spr);   // (new star pictures: into the texture)
   // very far out there are hundreds of thousands of stars in view: draw an even sample of them instead of all,
   // and show comets as plain dots (rare objects are always drawn)
   const skip = detailed ? 1 : Math.max(1, Math.ceil(vis / 45000)), farOut = zoom < 0.3;
@@ -7431,7 +7819,8 @@ function render(time) {
         if (pushed && (x < -30 || y < -30 || x > W + 30 || y > H + 30)) continue;
         if (detailed) {   // zoomed in: stamp a pre-drawn glowing star; a fixed subset is dimmer for variety (no blinking)
           const sp = spr[tn][(i % 11 ? 0 : 1) + (i % 7 ? 0 : 2)], dw = sp.width / dpr;
-          ctx.drawImage(sp, Math.round((x - dw / 2) * dpr) / dpr, Math.round((y - dw / 2) * dpr) / dpr, dw, dw);
+          if (G) gsPush(Math.round((x - dw / 2) * dpr), Math.round((y - dw / 2) * dpr), sp.width, sp.width, sp._ax, sp._ay, sp._ax + sp.width, sp._ay + sp.width, 0);
+          else ctx.drawImage(sp, Math.round((x - dw / 2) * dpr) / dpr, Math.round((y - dw / 2) * dpr) / dpr, dw, dw);
         } else far[tn].push(x, y, i % 7 ? s : s * 1.6);   // zoomed far out: plain dots, drawn per tint below
       }
     }
@@ -7446,6 +7835,28 @@ function render(time) {
     // Dots on whole pixels: they fill fastest and need no smoothing.
     const ds = Math.max(2, Math.round(s)), ds2 = ds + 1, P = 35000 / Math.max(1, lodVis || nCells * 8) * 4294967296;
     let sum = 0;
+    if (nCells > 150000) {
+      // so far out that a block of 10x10 cells is only a few pixels: each block (by its star count) gets its share of the
+      // dots, rounded up or down by a fixed hash so the same blocks show every frame, and each dot is put on a real star
+      // in it (the first one found from a fixed spot in the block). Far fewer cells are looked at than one by one.
+      const PB = P / 4294967296, sx0 = (cx0 / SUP) | 0, sx1 = (cx1 / SUP) | 0, sy0 = (cy0 / SUP) | 0, sy1 = (cy1 / SUP) | 0;
+      for (let sy = sy0; sy <= sy1; sy++) for (let sb = sy * SW + sx0, se = sy * SW + sx1; sb <= se; sb++) {
+        const n = superAlive[sb]; if (!n) continue;
+        sum += n;
+        const k = Math.floor(PB * n + (hash32(sb ^ 0x5bd1e995) >>> 0) / 4294967296); if (!k) continue;
+        const bx = (sb - sy * SW) * SUP, by = sy * SUP;
+        for (let q = 0; q < k; q++) {
+          const st = (hash32((sb * 37 + q) ^ 0x27d4eb2f) >>> 0) % (SUP * SUP);
+          for (let t = 0; t < SUP * SUP; t++) {
+            const o = (st + t) % (SUP * SUP), cx = bx + o % SUP, cy = by + ((o / SUP) | 0), c = cy * GW + cx, m = mask[c];
+            if (!m) continue;
+            const i = c * 16 + 31 - Math.clz32(m & -m), hs = hash32(i ^ HS);
+            far[TPICK[i % 13]].push(Math.round(((cx + (hs & 0xFFFF) * PK) * CELL - camX) * zoom + hw), Math.round(((cy + (hs >>> 16) * PK) * CELL - camY) * zoom + hh), i % 7 ? ds : ds2);
+            break;
+          }
+        }
+      }
+    } else
     for (let cy = cy0; cy <= cy1; cy++) for (let c = cy * GW + cx0, e = cy * GW + cx1; c <= e; c++) {
       const m = mask[c];
       if (!m) continue;
@@ -7459,17 +7870,62 @@ function render(time) {
     // in view) become small dots in their own colour, and comets plain dots
     const tiny = zoom < 0.035;
     for (let ry = Math.floor(cy0 / RC); ry <= Math.floor(cy1 / RC); ry++) for (let rx = Math.floor(cx0 / RC); rx <= Math.floor(cx1 / RC); rx++)
-      for (const c of regionSpecials[ry * REG + rx]) {
-        if (!(mask[c] & 1)) continue;
-        const i = c * 16, t = cellSpec(c), x = Math.round((SX(i) - camX) * zoom + hw), y = Math.round((SY(i) - camY) * zoom + hh);
-        if (t === 1) { if (hash32(c ^ 0x2f6b1d3) < P * 4) far[5].push(x, y, 3); }   // comets thinned out like the stars, or they would swamp the view
-        else if (tiny && !RARE_BIG[t]) rareDots.push(x, y, t);
-        else fancy.push(i);
+      {
+        const r = ry * REG + rx;
+        for (const c of regionRares[r]) {   // (the rare discoveries: everything but comets)
+          if (!(mask[c] & 1)) continue;
+          const i = c * 16, t = cellSpec(c);
+          if (tiny && !RARE_BIG[t]) rareDots.push(Math.round((SX(i) - camX) * zoom + hw), Math.round((SY(i) - camY) * zoom + hh), t);
+          else fancy.push(i);
+        }
+        // comets thinned out like the stars, or they would swamp the view (sorted by the hash that decides, so only the
+        // ones shown are looked at)
+        const cm = cometsOf(r), lim = P * 4;
+        for (let j = 0; j < cm.h.length && cm.h[j] < lim; j++) {
+          const c = cm.c[j]; if (!(mask[c] & 1)) continue;
+          const i = c * 16; far[5].push(Math.round((SX(i) - camX) * zoom + hw), Math.round((SY(i) - camY) * zoom + hh), 3);
+        }
       }
   };
-  if (huge) lodPass();
+  let farL = far;   // (the dot lists drawn below)
+  if (huge) {
+    // the same view as a moment ago: the same dots, picked anew a few times a second (for the stars collected meanwhile;
+    // rare objects collected since are left out at once). Picking ~35,000 dots is most of a frame's work this far out.
+    const key = camX + '|' + camY + '|' + zoom + '|' + cv.width + '|' + cv.height, t = performance.now();
+    if (key === lodC.key && t - lodC.at < 300 && t >= lodC.at) {
+      farL = lodC.far;
+      for (const i of lodC.fancy) if (mask[i >>> 4] & 1) fancy.push(i);
+      for (let j = 0; j < lodC.rare.length; j += 3) rareDots.push(lodC.rare[j], lodC.rare[j + 1], lodC.rare[j + 2]);
+    } else {
+      const v0 = lodVis; lodPass();
+      // (how many dots to pick comes from the star count in view the frame before: after a jump of the camera that was
+      // another view, so these are only kept once the count has settled)
+      lodC.key = Math.abs(lodVis - v0) > 0.05 * Math.max(1, lodVis) ? '' : key; lodC.at = t; lodC.inst = null;
+      for (let k = 0; k < far.length; k++) { const a = far[k], b = lodC.far[k]; b.length = a.length; for (let j = 0; j < a.length; j++) b[j] = a[j]; }
+      lodC.fancy = fancy.slice(); lodC.rare = rareDots.slice();
+    }
+  }
   else { starPass(cx0, cx1, cy0, cy1, false); if (nearHangar) starPass(...hpCells(), true); }
-  for (let k = 0; k < far.length; k++) {
+  if (G && huge && farL === lodC.far && lodC.inst) {   // (the same squares as a moment ago, copied in one go)
+    const add = lodC.inst.length / 9;
+    if ((gs.n + add) * 9 > gs.f.length) { const g = new Float32Array(Math.max(gs.f.length * 2, (gs.n + add) * 9)); g.set(gs.f.subarray(0, gs.n * 9)); gs.f = g; }
+    gs.f.set(lodC.inst, gs.n * 9); gs.n += add;
+  }
+  else if (G) {
+    const n0 = gs.n;
+    for (let k = 0; k < farL.length; k++) {   // (through WebGL: solid squares)
+      const f = farL[k]; if (!f.length) continue;
+      const c = gsRGB(k < TINTS.length ? TINTS[k] : TYPES[1].col), r = c[0], gg = c[1], b = c[2];
+      if (huge) for (let j = 0; j < f.length; j += 3) {   // (very far out: on whole pixels, crisp, like drawFarDots)
+        const z = f[j + 2], n = Math.max(1, Math.round(z * dpr));
+        gsPush(Math.round((f[j] - z / 2) * dpr), Math.round((f[j + 1] - z / 2) * dpr), n, n, r, gg, b, 1, 1);
+      }
+      else for (let j = 0; j < f.length; j += 3) { const z = f[j + 2]; gsPush((f[j] - z / 2) * dpr, (f[j + 1] - z / 2) * dpr, z * dpr, z * dpr, r, gg, b, 1, 1); }
+    }
+    if (huge) lodC.inst = gs.f.slice(n0 * 9, gs.n * 9);   // (kept for the frames after, while the camera stays put)
+  }
+  else if (huge) drawFarDots(farL);   // (very far out: all the dots in one step, see drawFarDots)
+  else for (let k = 0; k < far.length; k++) {
     const f = far[k]; if (!f.length) continue;
     ctx.fillStyle = k < TINTS.length ? TINTS[k] : TYPES[1].col;
     for (let j = 0; j < f.length; j += 3) ctx.fillRect(f[j] - f[j + 2] / 2, f[j + 1] - f[j + 2] / 2, f[j + 2], f[j + 2]);   // (plain squares: far faster than one big shape of them)
@@ -7743,7 +8199,7 @@ function render(time) {
     else if (hdrOn) {   // HDR canvas: multiply every pixel; results above normal white are kept and shown brighter
       ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `color(display-p3 ${gain} ${gain} ${gain})`; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.globalCompositeOperation = 'source-over';
-    } else {
+    } else if (!G) {   // (with the stars on #post the effects pass brightens everything, see postFrame)
       ctx.globalCompositeOperation = 'lighter';
       let g = gain;
       while (g > 1.001) { const step = Math.min(2, g); ctx.globalAlpha = step - 1; ctx.drawImage(cv, 0, 0); g /= step; }   // each pass adds the picture onto itself
@@ -7754,6 +8210,7 @@ function render(time) {
 const mimg = mctx.createImageData(MINI, MINI), mColX = new Int32Array(MINI + 1), mColY = new Int32Array(MINI + 1);
 let mLastCamX = -1, mLastCamY = -1;
 function renderMini() {
+  if (document.activeElement !== $('miniZoomIn') && $('miniZoom').classList.contains('on')) $('miniZoomIn').value = mzToSlider();
   const span = mSpan(), u = span / MINI, ks = MINI / span;   // world units per minimap pixel, and the reverse
   // zoomed in: when the camera moves out of the part of the galaxy the minimap shows, the minimap follows it
   if (mz > 1 && !mStart && !mPan && (camX !== mLastCamX || camY !== mLastCamY) && (camX < mvx || camX > mvx + span || camY < mvy || camY > mvy + span)) {
@@ -9375,6 +9832,8 @@ function refreshSettings() {
   $('setUi').value = pref.ui; $('setUiN').textContent = pref.ui + '%';
   $('setFx').value = pref.fxv; $('setFxN').textContent = pref.fxv ? pref.fxv + '%' : 'off';
   swSet('setCrt', pref.crt); swSet('setScan', pref.scan); swSet('setChroma', pref.chroma);
+  for (const b of $('touchMode').children) b.classList.toggle('on', b.dataset.tm === pref.touch);
+  $('touchHelp').textContent = touchDrag() ? 'Moves the galaxy under your cursor, which stays in the middle of the screen' : 'A joystick appears where you touch: drag that way to move your cursor and collect';
   $('setCrt').disabled = $('setChroma').disabled = hdrOn || post.failed;
   $('setRetroNote').textContent = hdrOn ? 'The CRT effect and chromatic aberration don’t work with HDR output (scanlines do).'
     : post.failed ? 'This computer can’t show the CRT effect or chromatic aberration (scanlines work).'
@@ -9663,7 +10122,7 @@ function tutBuild() {
   const follow = dt => {
     const d = tutSweeper(); if (!d) return;
     if (camPan) { camPan.x1 = d.x; camPan.y1 = d.y; }
-    else if (!dragging && !boxing && !movingKeys()) { const k = 1 - Math.exp(-4 * dt); camX += (d.x - camX) * k; camY += (d.y - camY) * k; }
+    else if (!dragging && !boxing && !movingKeys() && !touches.size) { const k = 1 - Math.exp(-4 * dt); camX += (d.x - camX) * k; camY += (d.y - camY) * k; }
   };
   S.push(
     { text: () => (padUI() ? 'This is your Sweeper! To steer it, point next to it, <b>hold A</b> and move to draw a box around it. (Pressing <b>X</b> selects all your helpers, too.)' : 'This is your Sweeper! To steer it, <b>hold the ' + mL() + ' mouse button</b> and drag a box around it. (Pressing <b>1</b> selects all your Sweepers, too.)'),
@@ -9932,6 +10391,15 @@ $('hgPrev').onclick = () => hgStep(-1); $('hgNext').onclick = () => hgStep(1);
 $('hgMax').onclick = toggleShowMax;
 $('hangarClose').onclick = () => $('hangarBox').classList.remove('show');
 $('hangarBox').addEventListener('mousedown', e => { if (e.target === $('hangarBox')) $('hangarBox').classList.remove('show'); });   // click beside the window: leave
+let hgSwipe = null;   // a finger swiping the picture sideways: the next (or previous) helper
+$('hgCv').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') hgSwipe = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+$('hgCv').addEventListener('pointerup', e => {
+  if (!hgSwipe || hgSwipe.id !== e.pointerId) return;
+  const dx = e.clientX - hgSwipe.x, dy = e.clientY - hgSwipe.y; hgSwipe = null;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.5) hgStep(dx < 0 ? 1 : -1);
+});
+$('hgCv').addEventListener('pointercancel', () => hgSwipe = null);
+addEventListener('resize', hgFit); hgFit();
 $('hgTop').addEventListener('wheel', e => {   // scrolling over the picture looks through the helpers
   e.preventDefault();
   if (performance.now() - hgWheelAt < 220) return;
@@ -9966,6 +10434,13 @@ addEventListener('keydown', e => {
   if ($('settingsBox').classList.contains('show')) closeSettings();
   else if ($('title').dataset.view !== 'main' && !$('saveList').classList.contains('busy')) titleView('main');
 });
+// the phone's Back button (the Android app calls this): the same as Esc; on the main menu with nothing open it says 'exit',
+// and the app goes to the background
+window.obsBack = () => {
+  const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) ae.blur();
+  if (!started && $('title').dataset.view === 'main' && !document.querySelector('.show')) return 'exit';
+  padKey('Escape'); return 'esc';
+};
 if (window.desktop) {
   document.body.classList.add('desktop');
   window.desktop.getDisplay().then(m => { if (m !== 'test') setDispUI(m); else lbOff = true; });   // (a test run never sends to the leaderboard)
