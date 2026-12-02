@@ -1107,6 +1107,10 @@
     mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2212.5%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M9%2020.5h6M12%2016.5v4M13.6%207.4a3.1%203.1%200%201%200%202.6%204.9%202.5%202.5%200%200%201-2.6-4.9z%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mExit::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%204h4a1%201%200%20011%201v14a1%201%200%2001-1%201h-4%22%2F%3E%3Cpath%20d%3D%22M10%208l-4%204%204%204M6%2012h9%22%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%204h4a1%201%200%20011%201v14a1%201%200%2001-1%201h-4%22%2F%3E%3Cpath%20d%3D%22M10%208l-4%204%204%204M6%2012h9%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mExit { margin-top: 10px; justify-content: center; }
+  /* a menu button's key (Screensaver: whatever it is set to in Settings > Controls), just before its arrow */
+  #menuBox .mkey { margin-left: auto; padding: 2px 8px; border-radius: 6px; border: 1px solid #33425c; background: rgba(255, 255, 255, .04); color: #8fa3bd; font: 600 12px "Segoe UI", system-ui, sans-serif; }
+  #menuBox .mkey:empty { display: none; }
+  #menuBox button:has(.mkey:not(:empty))::after { margin-left: 2px; }
   #menuBox .note { margin-top: 14px; color: var(--bq-faint); }
 
   /* ---- the main menu */
@@ -1700,7 +1704,7 @@
         <button id="mTeam">Team</button>
         <button id="mCoop">Co-op: play together</button>
         <button id="mSettings">Settings</button>
-        <button id="mSaver">Screensaver</button>
+        <button id="mSaver">Screensaver<kbd class="mkey" id="mSaverKey"></kbd></button>
         <button id="mAch">Achievements</button>
         <button id="mSkins">Cursor skins</button>
         <button id="mLb">Leaderboard</button>
@@ -2005,7 +2009,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.02.9', GAME_BUILD = '04fdf50cf0';
+const GAME_VERSION = '2026.12.02.10', GAME_BUILD = '5d2ba49c34';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -10716,6 +10720,8 @@ function toggleMenu(show) {
     $('mTeam').textContent = $('btnTeam').textContent || 'Team';
     $('mCoop').textContent = $('btnCoop').textContent;
     $('mExit').textContent = guest ? (net.conn ? 'Disconnect' : 'Back to menu') : 'Save & exit to menu';
+    const sk = keyB.saver ? keyB.saver.filter(Boolean).map(keyName)[0] : '';   // (the screensaver's key, as set; none shown for a controller or a touch screen)
+    $('mSaverKey').textContent = sk && !pad.on && !document.body.classList.contains('touchy') ? sk : '';
     $('mNote').textContent = guest ? 'Your progress in this galaxy is kept by the host.' : 'Your world also saves itself every 30 seconds.';
   }
   box.classList.toggle('show', on);
