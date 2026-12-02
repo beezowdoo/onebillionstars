@@ -343,6 +343,9 @@
      as usual; a quiet line at the bottom says how to bring it back, and on a touch screen a faint eye in the corner does */
   body.uiOff #hud, body.uiOff #panel, body.uiOff #panelShow, body.uiOff #secBuy, body.uiOff #meter, body.uiOff #mini, body.uiOff #chat,
   body.uiOff #toasts, body.uiOff #mascot, body.uiOff #achPop { display: none !important; }
+  /* the screensaver (see saverOn): no pointer anywhere, and nothing of the interface (the eye, the controller's ring, the joystick) */
+  body.saver, body.saver * { cursor: none !important; }
+  body.saver #uiShow, body.saver #padPtr, body.saver #joy, body.saver #miniZoom { display: none !important; }
   #uiHint { position: fixed; left: 0; right: 0; bottom: 26px; z-index: 60; display: flex; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
   #uiHint.on { opacity: 1; }
   #uiHint span { zoom: var(--ui, 1); padding: 8px 16px; border-radius: 999px; background: rgba(12, 16, 30, .82); border: 1px solid #263246; color: #c9d4e4; font: 600 14px "Segoe UI", system-ui, sans-serif; }
@@ -1100,6 +1103,8 @@
   #menuBox #mAch::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%204h8v5a4%204%200%2001-8%200z%22%2F%3E%3Cpath%20d%3D%22M8%206H5.5a2.5%202.5%200%20002.7%203.6M16%206h2.5a2.5%202.5%200%2001-2.7%203.6M12%2013v4M8.5%2020h7M10%2017h4%22%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%204h8v5a4%204%200%2001-8%200z%22%2F%3E%3Cpath%20d%3D%22M8%206H5.5a2.5%202.5%200%20002.7%203.6M16%206h2.5a2.5%202.5%200%2001-2.7%203.6M12%2013v4M8.5%2020h7M10%2017h4%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mSkins::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.5l2.3%205.3%205.7.6-4.3%203.8%201.3%205.6L12%2015.9l-5%202.9%201.3-5.6L4%209.4l5.7-.6z%22%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.5l2.3%205.3%205.7.6-4.3%203.8%201.3%205.6L12%2015.9l-5%202.9%201.3-5.6L4%209.4l5.7-.6z%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mLb::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2020v-6M12%2020V5M19%2020v-10%22%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2020v-6M12%2020V5M19%2020v-10%22%2F%3E%3C%2Fsvg%3E"); }
+  #menuBox #mSaver::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2212.5%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M9%2020.5h6M12%2016.5v4M13.6%207.4a3.1%203.1%200%201%200%202.6%204.9%202.5%202.5%200%200%201-2.6-4.9z%22%2F%3E%3C%2Fsvg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2212.5%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M9%2020.5h6M12%2016.5v4M13.6%207.4a3.1%203.1%200%201%200%202.6%204.9%202.5%202.5%200%200%201-2.6-4.9z%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mExit::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%204h4a1%201%200%20011%201v14a1%201%200%2001-1%201h-4%22%2F%3E%3Cpath%20d%3D%22M10%208l-4%204%204%204M6%2012h9%22%2F%3E%3C%2Fsvg%3E"); mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%204h4a1%201%200%20011%201v14a1%201%200%2001-1%201h-4%22%2F%3E%3Cpath%20d%3D%22M10%208l-4%204%204%204M6%2012h9%22%2F%3E%3C%2Fsvg%3E"); }
   #menuBox #mExit { margin-top: 10px; justify-content: center; }
   #menuBox .note { margin-top: 14px; color: var(--bq-faint); }
@@ -1695,6 +1700,7 @@
         <button id="mTeam">Team</button>
         <button id="mCoop">Co-op: play together</button>
         <button id="mSettings">Settings</button>
+        <button id="mSaver">Screensaver</button>
         <button id="mAch">Achievements</button>
         <button id="mSkins">Cursor skins</button>
         <button id="mLb">Leaderboard</button>
@@ -1999,7 +2005,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.02.7', GAME_BUILD = '44f63fc9e4';
+const GAME_VERSION = '2026.12.02.8', GAME_BUILD = 'd70844a704';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -3770,6 +3776,7 @@ const KEY_ACTS = [
   { k: 'team', grp: 'Windows', name: 'Team window', tag: 'co-op', def: ['KeyT', ''] },
   { k: 'chat', grp: 'Windows', name: 'Chat', tag: 'co-op', def: ['Enter', 'NumpadEnter'] },
   { k: 'ui', grp: 'Windows', name: 'Hide or show the interface', def: ['F1', ''] },
+  { k: 'saver', grp: 'Windows', name: 'Screensaver', def: ['F3', ''] },
 ];
 // keys that can't be given to an action: Esc (menus, going back), F11 (fullscreen), Tab, F12, and the ones Windows keeps;
 // while waiting for a key, Backspace / Delete leave the slot empty
@@ -4013,6 +4020,7 @@ function keyDo(a, e) {   // what each key does (e: the key press; a controller's
     if (e) e.preventDefault();
     if (started && !rep) { if ($('menuBox').classList.contains('show')) toggleMenu(false); setUi(!uiOff); }
   }
+  if (a === 'saver') { if (e) e.preventDefault(); if (started && !rep) { toggleMenu(false); saverOn(); } }   // (F3 would open the browser's find bar otherwise; any key ends it, see saverOn)
   // the upgrades and the meter: with the interface hidden, their key brings it back with them showing
   if (a === 'panel' && started) { if (uiOff) { setUi(false); setPanelHidden(false); } else setPanelHidden(!document.body.classList.contains('panelHidden')); }
   if (a === 'meter' && started) { if (uiOff) { setUi(false); if (!mtOn) setMeter(true); } else setMeter(!mtOn); }
@@ -7246,6 +7254,7 @@ const LOAD_TIPS = [
   ['Run out of stars to collect and the nearest sector opens <b>for free</b>.', 'lin'],
   ['Rare discoveries hide among the stars. <b>Hunters</b> track them down for you.', '', 1],
   ['Press <b>[[meter]]</b> for the stardust meter: what each effect and helper earns.', '', 0, ''],
+  ['Press <b>[[saver]]</b> for the screensaver: the camera slowly tours your sectors while your helpers work. Any key brings you back.', '', 0, 'Open the menu and pick <b>Screensaver</b>: the camera slowly tours your sectors while your helpers work.'],
   ['Press <b>[[ui]]</b> to hide the interface and just watch the galaxy. <b>Esc</b> brings it back.', '', 0, '<b>Click the left stick</b> to hide the interface and just watch the galaxy.'],
   ['Every key can be changed: <b>Settings → Controls</b>. You can even swap the left and right mouse buttons.', '', 0, 'Settings → <b>Controller</b> lists what every button does.'],
   ['There are exactly <b>1,000,000,000</b> stars, and every single one can be collected.'],
@@ -9485,9 +9494,11 @@ function frame(now) {
   lastFrameAt = performance.now();
   let dt = tickGap(now - last); last = now;
   padTick(Math.min(dt, 0.1));   // the controller (see 'controller')
+  if (saver && !started) saverOff();   // (left the world)
   if (!started) { postShow(false); if (!msky.on) render(now / 1000); return; }   // menu: it has its own sky (the galaxy isn't built yet)
   const fdt = Math.min(dt, 0.1);
   joyTick(fdt);   // the touch joystick
+  if (saver) { stepSaver(fdt); inside = false; }   // the screensaver: the camera tours your sectors; no cursor, so it collects nothing
   if (!won) playTime += dt;
   stepBuild(dt);
   if ($('hangarBox').classList.contains('show')) renderHangar();
@@ -10435,6 +10446,70 @@ function setUi(off, quiet) {
   }
 }
 $('uiShow').onclick = () => setUi(false);
+// ---- screensaver (F3, or Screensaver in the menu): the interface and the cursor go away (so it collects nothing), the
+// helpers keep working, and the camera glides slowly around your unlocked sectors: two slow drifts inside one, then a
+// trip to another (zooming out a little on the way when it is far). It zooms out as far as it needs to show about one
+// sector, even past what the Telescope allows (it can't collect anyway); once it ends the view glides back within it.
+// Any key, click or tap ends it; moving the mouse only shows how. Not saved: every world starts without it.
+let saver = null, saverOffAt = 0, saverLock = null;
+function saverOn() {
+  if (!started || saver || ['cacheBox', 'askBox', 'quitBox'].some(id => $(id) && $(id).classList.contains('show'))) return;
+  for (const id of ['menuBox', 'settingsBox', 'achBox', 'playersBox', 'coopBox', 'cacheStats', 'skinBox', 'lbBox', 'slBox', 'hangarBox']) { const el = $(id); if (el) el.classList.remove('show'); }
+  if (skShown()) skClose();
+  saver = { ui: uiOff, leg: null, n: 0, reg: -1, moved: 0 };
+  setUi(true, true); document.body.classList.add('saver');
+  selStart = null; boxing = dragging = false; for (const d of drones) d.sel = false; joy = pan = null; joyShow(); camPan = null;
+  saverHint();
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { if (saver) saverLock = l; else l.release(); }, () => {}); } catch (e) {}   // (the screen stays on)
+}
+function saverOff() {
+  if (!saver) return;
+  const ui = saver.ui; saver = null; saverOffAt = performance.now();
+  document.body.classList.remove('saver'); setUi(ui, true);
+  if (saverLock) { try { saverLock.release(); } catch (e) {} saverLock = null; }
+  if (zoom < minZoom) panTo(camX, camY, minZoom, 0.9);   // (zoomed out further than the Telescope allows: back within it)
+}
+function saverHint() {
+  const h = $('uiHint'); clearTimeout(uiHintT);
+  h.firstChild.textContent = 'Screensaver · ' + (pad.on ? 'press any button' : document.body.classList.contains('touchy') || document.body.classList.contains('tapbig') ? 'tap' : 'press any key or click') + ' to leave';
+  h.classList.add('on'); uiHintT = setTimeout(() => h.classList.remove('on'), 3500);
+}
+function stepSaver(dt) {   // every frame: the camera's slow tour
+  const s = saver, SEC = RC * CELL, zT = Math.min(2.5, Math.max(0.012, Math.min(W, H) * 0.9 / SEC));   // (about one sector across the screen)
+  if (!s.leg) s.leg = { t: 0, dur: 5, x0: camX, y0: camY, x1: camX, y1: camY, z0: zoom, z1: zT, zm: zT };   // (first it zooms out where it is)
+  else if (s.leg.t >= s.leg.dur) {
+    const list = []; for (let r = 0; r < NREG; r++) if (unlocked[r]) list.push(r);
+    let r = s.reg;
+    if (r < 0 || (s.n % 3 === 0 && list.length > 1)) { const others = list.filter(q => q !== s.reg); r = others.length ? others[Math.floor(Math.random() * others.length)] : -1; }
+    const j = () => (Math.random() * 2 - 1) * SEC * 0.28;
+    const tx = Math.min(WORLD, Math.max(0, (r >= 0 ? secMidX(r) : camX) + j())), ty = Math.min(WORLD, Math.max(0, (r >= 0 ? secMidY(r) : camY) + j()));
+    const dist = Math.hypot(tx - camX, ty - camY);
+    s.reg = r; s.n++;
+    s.leg = { t: 0, dur: Math.min(40, Math.max(12, dist * zT / 55)), x0: camX, y0: camY, x1: tx, y1: ty, z0: zoom, z1: zT,
+      zm: Math.max(0.008, Math.min(zT, Math.min(W, H) * 1.1 / Math.max(1, dist))) };   // (a long trip: zoomed out enough to see it)
+  }
+  const L = s.leg; L.t += dt;
+  const p = Math.min(1, L.t / L.dur), e = p * p * p * (p * (p * 6 - 15) + 10);   // (eases in and out)
+  camX = L.x0 + (L.x1 - L.x0) * e; camY = L.y0 + (L.y1 - L.y0) * e;
+  zoom = Math.exp(Math.log(L.z0) + (Math.log(L.z1) - Math.log(L.z0)) * e) * Math.pow(L.zm / L.z1, Math.sin(Math.PI * p));
+}
+// leaving it: any key (not one held from before, and not Shift, Ctrl, Alt or the Windows key alone), click, tap or scroll;
+// that press does nothing else
+addEventListener('keydown', e => {
+  if (!saver || e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'OS', 'AltGraph'].includes(e.key)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); saverOff();
+}, true);
+for (const t of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) addEventListener(t, e => {
+  if (!saver && performance.now() - saverOffAt > 400) return;
+  if (saver) saverOff();
+  if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation();
+}, { capture: true, passive: false });
+addEventListener('mouseup', e => { if (performance.now() - saverOffAt < 600) { selStart = null; e.stopImmediatePropagation(); } }, true);
+addEventListener('mousemove', e => {
+  if (!saver || !e.isTrusted) return;
+  saver.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (saver.moved > 40) { saver.moved = 0; if (!$('uiHint').classList.contains('on')) saverHint(); }
+}, true);
 function setPanelHidden(h) { document.body.classList.toggle('panelHidden', h); try { localStorage.setItem('obs-panel', h ? 'hidden' : ''); } catch (e) {} }
 $('panelHide').onclick = () => setPanelHidden(true);
 $('panelShow').onclick = () => setPanelHidden(false);
@@ -10636,6 +10711,7 @@ function toggleMenu(show) {
   box.classList.toggle('show', on);
 }
 $('mAch').onclick = achOpen;
+$('mSaver').onclick = () => { toggleMenu(false); saverOn(); };
 $('mLb').onclick = lbOpen;
 const fromMenu = f => () => { toggleMenu(false); f(); };
 $('mResume').onclick = () => toggleMenu(false);
