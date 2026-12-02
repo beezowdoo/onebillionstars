@@ -2005,7 +2005,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.02.8', GAME_BUILD = 'd70844a704';
+const GAME_VERSION = '2026.12.02.9', GAME_BUILD = '04fdf50cf0';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -10448,8 +10448,8 @@ function setUi(off, quiet) {
 $('uiShow').onclick = () => setUi(false);
 // ---- screensaver (F3, or Screensaver in the menu): the interface and the cursor go away (so it collects nothing), the
 // helpers keep working, and the camera glides slowly around your unlocked sectors: two slow drifts inside one, then a
-// trip to another (zooming out a little on the way when it is far). It zooms out as far as it needs to show about one
-// sector, even past what the Telescope allows (it can't collect anyway); once it ends the view glides back within it.
+// trip to a nearby one. It zooms out three Telescope levels further than you can (SAVER_ZOOM; it can't collect anyway);
+// once it ends the view glides back within your Telescope.
 // Any key, click or tap ends it; moving the mouse only shows how. Not saved: every world starts without it.
 let saver = null, saverOffAt = 0, saverLock = null;
 function saverOn() {
@@ -10474,19 +10474,29 @@ function saverHint() {
   h.firstChild.textContent = 'Screensaver · ' + (pad.on ? 'press any button' : document.body.classList.contains('touchy') || document.body.classList.contains('tapbig') ? 'tap' : 'press any key or click') + ' to leave';
   h.classList.add('on'); uiHintT = setTimeout(() => h.classList.remove('on'), 3500);
 }
+const SAVER_ZOOM = Math.pow(0.86, 3);   // (three levels of the Telescope, which zooms out 0.86 times per level)
 function stepSaver(dt) {   // every frame: the camera's slow tour
-  const s = saver, SEC = RC * CELL, zT = Math.min(2.5, Math.max(0.012, Math.min(W, H) * 0.9 / SEC));   // (about one sector across the screen)
-  if (!s.leg) s.leg = { t: 0, dur: 5, x0: camX, y0: camY, x1: camX, y1: camY, z0: zoom, z1: zT, zm: zT };   // (first it zooms out where it is)
+  const s = saver, SEC = RC * CELL, zT = Math.min(2.5, Math.max(0.008, minZoom * SAVER_ZOOM)), sh = Math.min(W, H);
+  if (!s.leg) s.leg = { t: 0, dur: 4, x0: camX, y0: camY, x1: camX, y1: camY, z0: zoom, z1: zT, zm: zT };   // (first it zooms out where it is)
   else if (s.leg.t >= s.leg.dur) {
     const list = []; for (let r = 0; r < NREG; r++) if (unlocked[r]) list.push(r);
-    let r = s.reg;
-    if (r < 0 || (s.n % 3 === 0 && list.length > 1)) { const others = list.filter(q => q !== s.reg); r = others.length ? others[Math.floor(Math.random() * others.length)] : -1; }
-    const j = () => (Math.random() * 2 - 1) * SEC * 0.28;
-    const tx = Math.min(WORLD, Math.max(0, (r >= 0 ? secMidX(r) : camX) + j())), ty = Math.min(WORLD, Math.max(0, (r >= 0 ? secMidY(r) : camY) + j()));
-    const dist = Math.hypot(tx - camX, ty - camY);
-    s.reg = r; s.n++;
-    s.leg = { t: 0, dur: Math.min(40, Math.max(12, dist * zT / 55)), x0: camX, y0: camY, x1: tx, y1: ty, z0: zoom, z1: zT,
-      zm: Math.max(0.008, Math.min(zT, Math.min(W, H) * 1.1 / Math.max(1, dist))) };   // (a long trip: zoomed out enough to see it)
+    const here = Math.floor(camY / SEC) * REG + Math.floor(camX / SEC);
+    let tx, ty, trip = false;
+    if (s.n % 3 === 2 && list.length > 1) {   // every third leg: a trip to one of the nearest other unlocked sectors
+      const near = list.filter(q => q !== here).sort((p, q) => Math.hypot(secMidX(p) - camX, secMidY(p) - camY) - Math.hypot(secMidX(q) - camX, secMidY(q) - camY)).slice(0, 6);
+      const r = near[Math.floor(Math.random() * near.length)], o = SEC * 0.2;
+      tx = secMidX(r) + (Math.random() * 2 - 1) * o; ty = secMidY(r) + (Math.random() * 2 - 1) * o; trip = true;
+    } else {   // a drift inside the sector it is over (or the nearest unlocked one): about two thirds of the screen
+      let r = unlocked[here] ? here : -1;
+      if (r < 0) for (const q of list) if (r < 0 || Math.hypot(secMidX(q) - camX, secMidY(q) - camY) < Math.hypot(secMidX(r) - camX, secMidY(r) - camY)) r = q;
+      const L = Math.min(SEC * 0.3, sh * 0.7 / zT), an = Math.random() * Math.PI * 2, m = SEC * 0.45;
+      const cx = r >= 0 ? secMidX(r) : camX, cy = r >= 0 ? secMidY(r) : camY;
+      tx = Math.min(cx + m, Math.max(cx - m, camX + Math.cos(an) * L)); ty = Math.min(cy + m, Math.max(cy - m, camY + Math.sin(an) * L));
+    }
+    tx = Math.min(WORLD, Math.max(0, tx)); ty = Math.min(WORLD, Math.max(0, ty));
+    const dist = Math.hypot(tx - camX, ty - camY), zm = trip ? Math.max(0.008, zT * 0.86) : zT;   // (a trip: one level further out on the way)
+    s.n++;
+    s.leg = { t: 0, dur: Math.max(10, dist * (trip ? (zT + zm) / 2 : zT) / (trip ? 130 : 50)), x0: camX, y0: camY, x1: tx, y1: ty, z0: zoom, z1: zT, zm };
   }
   const L = s.leg; L.t += dt;
   const p = Math.min(1, L.t / L.dur), e = p * p * p * (p * (p * 6 - 15) + 10);   // (eases in and out)
