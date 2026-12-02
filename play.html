@@ -1708,6 +1708,13 @@
           <div class="sr"><div class="sl"><b>Stars</b><small>Simple stars are faster on slow computers.</small></div><div class="sc"><div class="seg" id="detail"><button data-det="auto">Detailed</button><button data-det="low">Simple</button></div></div></div>
           <div class="sr"><div class="sl"><b>Effects</b><small>How strongly sparks, engine trails, glows and the odd shooting star show.</small></div><div class="sc wide"><input id="setFx" type="range" min="0" max="100" step="5" aria-label="Effects"><span id="setFxN" class="num"></span></div></div>
         </div>
+        <h4>Space background</h4>
+        <div class="sgrp">
+          <div class="sr"><div class="sl"><b>Nebulae and galaxies</b><small>Glowing gas clouds, distant galaxies and pulsing stars far behind the stars you collect. Off leaves space plain black.</small></div><div class="sc"><div class="seg" id="spaceRow"><button data-sp="off">Off</button><button data-sp="subtle">Subtle</button><button data-sp="normal">Normal</button><button data-sp="vivid">Vivid</button></div></div></div>
+          <div class="sr"><div class="sl"><b>Slow drift</b><small>The whole sky glides slowly past, even when you stand still.</small></div><div class="sc"><button id="setSpaceDrift" class="sw" role="switch" aria-label="Slow drift"></button></div></div>
+          <div class="sr"><div class="sl"><b>Space events</b><small>Now and then something real happens back there: a pulsar, a supernova, a black hole bending light, and more. Only to look at.</small></div><div class="sc"><button id="setSpaceEv" class="sw" role="switch" aria-label="Space events"></button></div></div>
+          <div class="sr"><div class="sl"><b>Event names</b><small>A small tag naming each event while it lasts.</small></div><div class="sc"><button id="setSpaceNames" class="sw" role="switch" aria-label="Event names"></button></div></div>
+        </div>
         <h4>Old-screen looks</h4>
         <div class="sgrp">
           <div class="sr"><div class="sl"><b>CRT effect</b><small>A curved old TV screen, with a soft glow.</small></div><div class="sc"><button id="setCrt" class="sw" role="switch" aria-label="CRT effect"></button></div></div>
@@ -1945,7 +1952,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.01.2', GAME_BUILD = 'c636e383ce';
+const GAME_VERSION = '2026.12.02', GAME_BUILD = '0c921771c8';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -2492,8 +2499,8 @@ const DEFS = [
   { id: 'dValue', tab: 'drones', group: 'Whole fleet', head: 'Upgrades that apply to every helper', req: 'sweepers',
     name: 'Cargo Hold', desc: 'Everything collected by any helper is worth more', base: 1200, growth: 1.75, max: 20,
     show: l => '+' + 10 * l + '%' },
-  { id: 'auto', tab: 'drones', group: 'Whole fleet', name: 'Autopilot', desc: 'Helpers choose their stars for you, and idle ones warp to a nearby sector with work left. Click to switch: Top to bottom (they work through their sector from the top down), Most effective (they go for the richest spots first) or Off', base: 5000, growth: 1, max: 1, toggle: true,
-    show: l => l ? AP_MODES[apMode] : 'Off' },
+  { id: 'auto', tab: 'drones', group: 'Whole fleet', name: 'Autopilot', desc: 'Helpers choose their stars for you, and idle ones warp to a nearby sector with work left. Sweepers, probes and stations each get their own Autopilot switch: Top to bottom (they work through their sector from the top down), Most effective (they go for the richest spots first) or Off. This one sets them all at once', base: 5000, growth: 1, max: 1, toggle: true,
+    show: l => l ? apAllName() : 'Off' },
   { id: 'dFleet', tab: 'drones', group: 'Whole fleet', name: 'Overdrive', desc: 'Every helper flies and attacks 3% faster per level', base: 50000, growth: 2, max: 20,
     show: l => '+' + 3 * l + '%' },
   { id: 'fleetRad', tab: 'drones', group: 'Whole fleet', name: 'Fleet Gravity', desc: 'Every sweeper, probe and station collects from 4% further per level', base: 3e8, growth: 1.8, max: 15,
@@ -2636,7 +2643,9 @@ function selectKind(kind) {
 }
 // Autopilot and the Deep Scanner can be switched off and on again once bought
 const off = { auto: false, radar: false, squad: false };
-// Autopilot's mode, kept with each player's save: 0 Off, 1 Top to bottom, 2 Most effective (what it starts on); a click goes to the next.
+// Autopilot's mode, one for each kind of helper (apK[kind], kinds as in KIND_OF), kept with each player's save:
+// 0 Off, 1 Top to bottom, 2 Most effective (what they start on). Each kind's own switch sits at the end of its group in the
+// Fleet Hangar; the Autopilot upgrade itself (in Whole fleet) sets them all at once. Hunters have none: they roam anyway.
 // The mode is how helpers choose their stars inside their sector (with Off, or before Autopilot is bought: their usual way):
 //  Top to bottom  - they work through the sector from the top down: probes take the topmost free stars, sweepers the lanes
 //                   in order from the top, stations park along the top edge of what is left
@@ -2644,10 +2653,20 @@ const off = { auto: false, radar: false, squad: false };
 //                   ring collects the most (sweepers already pick the lanes that clear the most stars per distance)
 // In both, idle helpers also warp to a nearby sector with work left (see autopilot()).
 const AP_MODES = ['Off', 'Top to bottom', 'Most effective'];
-let apMode = 2;
-const apTop = () => up.auto > 0 && apMode === 1, apBest = () => up.auto > 0 && apMode === 2;
+const AP_KINDS = [   // [kind, its group in the hangar, the upgrade that unlocks it, its name, how its modes work]
+  [1, 'Sweepers', 'sweepers', 'sweepers', 'How sweepers pick their lanes: Top to bottom, Most effective (the lanes that clear the most stars) or Off'],
+  [0, 'Probes', 'drones', 'probes', 'How probes pick their stars: Top to bottom, Most effective (where the stars are thickest) or Off'],
+  [3, 'Stations', 'stations', 'stations', 'Where stations park: Top to bottom, Most effective (where their ring collects the most) or Off']];
+const apK = [2, 2, 2, 2];
+const apTop = k => up.auto > 0 && apK[k] === 1, apBest = k => up.auto > 0 && apK[k] === 2;
+const apAll = () => { const m = apK[AP_KINDS[0][0]]; return AP_KINDS.every(a => apK[a[0]] === m) ? m : -1; };   // (-1: not all the same)
+const apAllName = () => apAll() < 0 ? 'Mixed' : AP_MODES[apAll()];
+function apSet(kind, m, name) {   // kind -1: all of them
+  for (let k = 0; k < 4; k++) if (kind < 0 || k === kind) apK[k] = m;
+  toast('Autopilot' + (name ? ' for ' + name : '') + ': ' + AP_MODES[m], '#7df0ff'); sfx('order'); refreshUI(); renderMini();
+}
 function buy(d) {
-  if (d.id === 'auto' && up.auto && visible(d)) { apMode = (apMode + 1) % 3; toast('Autopilot: ' + AP_MODES[apMode], '#7df0ff'); sfx('order'); refreshUI(); renderMini(); return; }
+  if (d.id === 'auto' && up.auto && visible(d)) { const m = apAll(); apSet(-1, m < 0 ? 2 : (m + 1) % 3); return; }   // (from Mixed: all Most effective)
   if (d.toggle && up[d.id] && visible(d)) { off[d.id] = !off[d.id]; sfx('order'); refreshUI(); renderMini(); return; }
   if (up[d.id] >= d.max || !visible(d) || gated(d)) return;
   if (d.tab === 'drones' && !fleetOpen()) return;
@@ -2929,8 +2948,8 @@ function findTarget(d) {
   // probes only hunt inside the sector they are currently in
   const rx0 = ((cx / RC) | 0) * RC, ry0 = ((cy / RC) | 0) * RC, rx1 = rx0 + RC, ry1 = ry0 + RC;
   { const reg = regionOf(cy * GW + cx); if (!regionAlive[reg] || !unlocked[reg]) return setTarget(d, -1); }
-  if (apTop()) return probeTop(d, cx, cy, rx0, ry0, rx1, ry1);   // (Autopilot's modes: see AP_MODES)
-  if (apBest()) return probeBest(d, cx, cy, rx0, ry0, rx1, ry1);
+  if (apTop(0)) return probeTop(d, cx, cy, rx0, ry0, rx1, ry1);   // (Autopilot's modes: see AP_MODES)
+  if (apBest(0)) return probeBest(d, cx, cy, rx0, ry0, rx1, ry1);
   let spare = -1;   // the nearest stars another probe has already claimed: only taken when nothing else is left
   for (let r = 0; r <= 8; r++) {
     ringBuf.length = 0;
@@ -3070,14 +3089,14 @@ function warpToward(d, top, dt) {
   d.ang = (d.ang || 0) + da * (1 - Math.exp(-9 * dt));
   return false;
 }
-// Autopilot (on in both its modes): this helper's sector has nothing left for it, so warp to a nearby sector that does
+// Autopilot (on in both its modes, for this kind of helper): this helper's sector has nothing left for it, so warp to a nearby sector that does
 // (counts = how much work each sector still holds for this kind of helper). Sectors that already have
 // helpers of the same kind count as further away, so the fleet spreads out instead of piling into one sector.
 // With Squadrons switched on it is the other way round: a helper goes where most of its own kind already are.
 // (The mode itself, Top to bottom or Most effective, is about how helpers choose their stars inside a sector: see apTop/apBest.)
 const apLoad = new Uint16Array(NREG);
 function autopilot(d, counts) {
-  if (!up.auto || apMode === 0) return;
+  if (!up.auto || !apK[d.kind]) return;
   const RS = RC * CELL, squad = up.squad && !off.squad; let best = -1, bd = Infinity;
   apLoad.fill(0);
   for (const o of drones) if (o !== d && o.kind === d.kind) apLoad[o.forced ? sectorAt(o.tx, o.ty) : sectorAt(o.x, o.y)]++;
@@ -3205,7 +3224,7 @@ function stepSweeper(d, k, dt) {
       // warp there is quick, so the trip counts for little. Lanes other sweepers are on are left alone while there are
       // others, and lanes right next to theirs count a little less, so they spread out. When only their lanes are left it
       // takes a different cluster, or starts from the far end of theirs and they meet in the middle.
-      const rows = laneRows(b), taken = new Map(), hgHere = hangarReg === b.reg, cands = [], topDown = apTop();
+      const rows = laneRows(b), taken = new Map(), hgHere = hangarReg === b.reg, cands = [], topDown = apTop(1);
       for (const o of drones) if (o !== d && o.kind === 1 && o.phase && !o.forced && o.reg === b.reg) taken.set(o.lane, o);
       for (let L = 0; L < n; L++) {
         const ya = bandA(L), yb = bandB(L), y = laneY(L);
@@ -3341,7 +3360,7 @@ function stationSpot(d, b) {
   const ox = [], oy = [];
   for (const o of drones) if (o !== d && o.kind === 3) { const moving = o.forced || o.phase === 1; ox.push(moving ? o.tx : o.x); oy.push(moving ? o.ty : o.y); }
   let fallback = null;
-  const tried = new Set(), top = apTop(), rich = apBest();
+  const tried = new Set(), top = apTop(3), rich = apBest(3);
   // Autopilot, Most effective: how many stars each block's surroundings hold (as far as the ring reaches), from running sums
   let sum = null, kb = 0;
   if (rich) {
@@ -3659,8 +3678,9 @@ void main() { vec4 a = texture2D(t, v); gl_FragColor = vec4(min(vec3(1.0), (a.rg
   gl.bindTexture(gl.TEXTURE_2D, post.tex);
   gs.prog = pr;
 }
-function gsDraw(gl, w, h) {   // the black background and this frame's squares, into the framebuffer that is bound
-  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+function gsDraw(gl, w, h) {   // the background (black, or the living background: see sbBlit) and this frame's squares, into the framebuffer that is bound
+  gl.viewport(0, 0, w, h);
+  if (!sbBlit(gl, w, h)) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
   if (!gs.n) return;
   gl.useProgram(gs.prog); gl.bindVertexArray(gs.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gs.buf); gl.bufferData(gl.ARRAY_BUFFER, gs.f.subarray(0, gs.n * 9), gl.STREAM_DRAW);
@@ -4346,6 +4366,16 @@ function buildUI() {
     (inHangar ? $('hgUps') : list).appendChild(b);   // fleet upgrades live inside the Fleet Hangar
     rows[d.id] = { b, lv: b.querySelector('.lv'), eff: b.querySelector('.eff'), cost: b.querySelector('.cost') };
   }
+  rows.ap = [];   // Autopilot for each kind of helper: a switch at the end of its own group, once Autopilot is bought
+  for (const [k, grp, unlock, name, desc] of AP_KINDS) {
+    const last = DEFS.filter(d => d.group === grp && inMode(d)).pop(); if (!last) continue;
+    const b = document.createElement('button'), ic = UPICONS.auto;
+    b.className = 'up sw'; b.dataset.tab = 'drones';
+    b.innerHTML = (ic ? `<i class="uic" style="color:${ic.col}"><svg viewBox="0 0 24 24">${ic.svg}</svg></i>` : '') + `<div class="t"><span>Autopilot</span><span class="lv"></span></div><div class="d">${desc}</div>` +
+      `<div class="e"><span class="eff"></span><span class="cost"></span></div>`;
+    b.onclick = () => apSet(k, (apK[k] + 1) % 3, name);
+    rows[last.id].b.after(b); rows.ap.push({ k, grp, unlock, b, eff: b.querySelector('.eff'), cost: b.querySelector('.cost') });
+  }
   {
     const hint = document.createElement('div');
     hint.className = 'hint'; hint.textContent = DEMO ? 'Many more upgrades open up in the full game, as you unlock more sectors.' : LIN() ? 'More upgrades open up as you unlock more sectors.' : 'Buy the last upgrade above to reveal the next one.';
@@ -4413,10 +4443,10 @@ function refreshUI() {
     const r = rows[d.id], l = up[d.id], maxed = l >= d.max;
     r.lv.textContent = d.max === 1 ? '' : 'Lv ' + lvShown(d) + ' / ' + d.max * steps(d);
     const sw = !!d.toggle && maxed;   // a bought on/off upgrade: its row is now a switch
-    const isAp = d.id === 'auto', swOff = isAp ? apMode === 0 : off[d.id];   // (Autopilot has three modes, the others are on/off)
-    r.eff.textContent = sw ? (isAp ? AP_MODES[apMode] : swOff ? 'Off' : 'On') : maxed ? d.show(l) : d.show(l) + ' → ' + d.show(Math.min(d.max, l + 1 / steps(d)));
+    const isAp = d.id === 'auto', apM = apAll(), swOff = isAp ? apM === 0 : off[d.id];   // (Autopilot has three modes, the others are on/off)
+    r.eff.textContent = sw ? (isAp ? apAllName() : swOff ? 'Off' : 'On') : maxed ? d.show(l) : d.show(l) + ' → ' + d.show(Math.min(d.max, l + 1 / steps(d)));
     const lock = gated(d);
-    r.cost.textContent = lock ? (DEMO && d.sec > DEMO_SEC ? 'In the full game' : 'Needs ' + d.sec + ' sectors unlocked') : sw ? (isAp ? 'Click: ' + AP_MODES[(apMode + 1) % 3] : swOff ? 'Click to turn on' : 'Click to turn off') : maxed ? (d.max === 1 ? 'Unlocked' : 'MAX') : fmtPrice(cost(d));
+    r.cost.textContent = lock ? (DEMO && d.sec > DEMO_SEC ? 'In the full game' : 'Needs ' + d.sec + ' sectors unlocked') : sw ? (isAp ? 'Click: all ' + AP_MODES[apM < 0 ? 2 : (apM + 1) % 3] : swOff ? 'Click to turn on' : 'Click to turn off') : maxed ? (d.max === 1 ? 'Unlocked' : 'MAX') : fmtPrice(cost(d));
     r.b.classList.toggle('max', maxed && !sw); r.b.classList.toggle('sw', sw); r.b.classList.toggle('swoff', sw && swOff);
     r.b.classList.toggle('no', lock || (!maxed && points < cost(d)));
     r.b.classList.toggle('lock', !!lock);   // (locked by sectors, not just short of stardust: a padlock pill)
@@ -4427,6 +4457,12 @@ function refreshUI() {
     if (d.head && rows['grp' + d.id] && !visible(d)) rows['grp' + d.id].style.display = 'none';
     if (hidesMaxed(d)) r.b.style.display = 'none';   // maxed: hidden unless "Show maxed" is on (on/off switches always stay)
     if (d.sub) r.b.classList.toggle('sub', !hidesMaxed(DEFS.find(x => x.id === d.sub)));   // its effect hidden: no longer drawn as hanging under it
+  }
+  for (const a of rows.ap || []) {   // each kind's own Autopilot switch: once Autopilot is bought and that kind is unlocked
+    const shown = up.auto > 0 && up[a.unlock] > 0 && (LIN() ? a.grp === HG[hgPage].group : tab === 'drones');
+    a.b.style.display = shown ? '' : 'none'; if (!shown) continue;
+    a.eff.textContent = AP_MODES[apK[a.k]]; a.cost.textContent = 'Click: ' + AP_MODES[(apK[a.k] + 1) % 3];
+    a.b.classList.toggle('swoff', apK[a.k] === 0);
   }
   for (const t in rows.maxRows) {   // "Show maxed (n)": only in a tab that has maxed upgrades
     const n = DEFS.filter(d => d.tab === t && inMode(d) && isMaxed(d) && visible(d)).length, m = rows.maxRows[t];
@@ -4726,7 +4762,7 @@ const idbGet = key => new Promise(res => {
   const rq = db.transaction('kv').objectStore('kv').get(key);
   rq.onsuccess = () => res(rq.result); rq.onerror = () => res(undefined);
 });
-const profile = () => ({ name: myName, stars: myStars, finds: myFinds, ff: ffMissing ? null : myFound.slice(), cache: { owed: cachesOwed, opened: cachesOpened, b: Object.assign({}, cacheB), n: JSON.parse(JSON.stringify(cacheN)), x: { e: cacheX.e.slice(), m: cacheX.m, v: cacheX.v, n: cacheX.n } }, points, totalEarned, up: Object.assign({}, up), off: Object.assign({}, off), ap: apMode, queue: buildQ.map(q => [q.kind, Math.round(q.left * 10) / 10]), drones: drones.map(d => [Math.round(d.x), Math.round(d.y), d.kind]) });
+const profile = () => ({ name: myName, stars: myStars, finds: myFinds, ff: ffMissing ? null : myFound.slice(), cache: { owed: cachesOwed, opened: cachesOpened, b: Object.assign({}, cacheB), n: JSON.parse(JSON.stringify(cacheN)), x: { e: cacheX.e.slice(), m: cacheX.m, v: cacheX.v, n: cacheX.n } }, points, totalEarned, up: Object.assign({}, up), off: Object.assign({}, off), ap: apK[0], apK: apK.slice(), queue: buildQ.map(q => [q.kind, Math.round(q.left * 10) / 10]), drones: drones.map(d => [Math.round(d.x), Math.round(d.y), d.kind]) });
 function applyProfile(p) {
   points = p.points || 0; totalEarned = p.totalEarned || 0; myStars = p.stars || 0; myFinds = p.finds || 0;
   // Stellar Caches (saves from before them have none: they start with a clean slate)
@@ -4781,7 +4817,8 @@ function applyProfile(p) {
   }
   if (back2) { points += back2; setTimeout(() => toast((oldGiant ? 'Supermassive was removed' : changed.join(' and ') + ' was changed') + ': ' + fmt(back2) + ' stardust refunded', '#ffd447'), 1900); }
   for (const k in off) off[k] = !!(p.off && p.off[k]);
-  apMode = p.ap === 0 || p.ap === 1 || p.ap === 2 ? p.ap : off.auto ? 0 : 2;   // (saves from before the modes: switched off stays Off, otherwise Most effective)
+  { const ok = v => v === 0 || v === 1 || v === 2, one = ok(p.ap) ? p.ap : off.auto ? 0 : 2;   // (saves from before the modes: switched off stays Off, otherwise
+    for (let k = 0; k < 4; k++) apK[k] = p.apK && ok(p.apK[k]) ? p.apK[k] : one; }            //  Most effective; saves from before one per kind: all on that one mode)
   drones.length = 0; buildQ.length = 0;
   // Challenge no longer has helpers: a Challenge world from before that gets back what its Fleet upgrades cost
   if (CHAL()) {
@@ -6903,7 +6940,7 @@ let started = false, saveExists = false;
 const titleMsg = t => { $('titleMsg').textContent = t; };
 function titleBusy(b) { for (const id of ['btnContinue', 'btnNew', 'btnJoin', 'newCreate']) $(id).disabled = b; for (const x of document.querySelectorAll('#importRow button')) x.disabled = b; $('saveList').classList.toggle('busy', b); }
 function resetState() {
-  drones.length = 0; buildQ.length = 0; off.auto = off.radar = off.squad = false; apMode = 2; points = 0; totalEarned = 0; won = false; playTime = 0; debt = 0; myStars = 0; myFinds = 0; myFound.fill(0); ffMissing = false; cacheReset(); team = cleanTeam(null); teamEarn = 0;
+  drones.length = 0; buildQ.length = 0; off.auto = off.radar = off.squad = false; apK.fill(2); points = 0; totalEarned = 0; won = false; playTime = 0; debt = 0; myStars = 0; myFinds = 0; myFound.fill(0); ffMissing = false; cacheReset(); team = cleanTeam(null); teamEarn = 0;
   for (const k in up) up[k] = 0;
   camX = LIN() ? secMidX(START_REG) : WORLD / 2; camY = LIN() ? secMidY(START_REG) : WORLD / 2; zoom = 1; setUnlocked(null); hangarReg = -1;
 }
@@ -7069,7 +7106,7 @@ const LOAD_TIPS = [
   ['Press <b>[[ui]]</b> to hide the interface and just watch the galaxy. <b>Esc</b> brings it back.', '', 0, '<b>Click the left stick</b> to hide the interface and just watch the galaxy.'],
   ['Every key can be changed: <b>Settings → Controls</b>. You can even swap the left and right mouse buttons.', '', 0, 'Settings → <b>Controller</b> lists what every button does.'],
   ['There are exactly <b>1,000,000,000</b> stars, and every single one can be collected.'],
-  ['<b>Autopilot</b> decides how helpers pick their stars: click it to switch between <b>Top to bottom</b> and <b>Most effective</b>.', '', 1],
+  ['<b>Autopilot</b> decides how helpers pick their stars. Sweepers, probes and stations each have their own switch in the Fleet Hangar: <b>Top to bottom</b>, <b>Most effective</b> or Off.', '', 1],
   ['Press <b>Esc</b> any time for the menu and settings.', '', 0, 'Press <b>Start</b> any time for the menu and settings.'],
 ];
 let loadTipI = 0, loadTipTimer = null, loadHideTimer = null;
@@ -7747,10 +7784,431 @@ function drawFarDots(F) {   // F: the dot lists, one per tint (far, or the ones 
   }
   paint(false);
 }
+// ---------------------------------------------------------------- the living background
+// Settings > Display > Space background. Far behind the galaxy's stars: glowing nebulae (hydrogen red, oxygen teal,
+// blue starlight on dust, cut by dark dust lanes) that drift and slowly change shape, distant galaxies and pulsing
+// Cepheid stars; and now and then a real event out in space plays out back there: a pulsar, a supernova, a black hole
+// bending the light behind it, a quasar's jets, a gamma-ray burst, two neutron stars merging, a planetary nebula. Only to
+// look at: none of it can be clicked or collected, and it never covers a star (it is the first thing drawn). It is drawn
+// on a canvas of its own (SB.cv, in view units) that WebGL lays down first each frame (see gsDraw), or that the 2D canvas
+// draws first when the stars are drawn there. Things further away move slower as the camera moves, which gives depth.
+// Nothing flashes: every brightening is local and takes at least a fifth of a second.
+// Kept on this computer: pref.space ('off', 'subtle', 'normal' or 'vivid'), pref.spaceEv (the events), pref.spaceNames
+// (a small name tag next to each event), pref.spaceDrift (the whole sky drifting slowly, even with the camera still).
+pref.space = ['off', 'subtle', 'normal', 'vivid'].includes(pref.space) ? pref.space : 'normal';
+pref.spaceEv = pref.spaceEv !== false; pref.spaceNames = pref.spaceNames !== false; pref.spaceDrift = pref.spaceDrift !== false;
+const SB_STR = { subtle: 0.55, normal: 1, vivid: 1.6 };
+const SB_DRIFT = [18, 7];   // the slow drift, as if the camera kept gliding this far a second (the far layers move a fraction of it)
+const SB = { on: false, cv: null, x: null, deep: null, dx: null, q: 1, t: 0, ox: 0, oy: 0, lcx: null, lcy: 0, acts: [], waves: [], next: 15 + Math.random() * 20,
+  drawn: -1, neb: null, nebImg: null, nebRow: 0, nebA: 0, pat: null, dpat: null, tex: null, dirty: false };
+const SB_TAU = Math.PI * 2, SB_PA = 0.35;   // (events move at about a third of the speed of the galaxy's stars)
+const sbClamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const sbStep = (a, b, v) => { v = sbClamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const sbLerp = (a, b, t) => a + (b - a) * t;
+const sbLerpC = (p, q, t) => [sbLerp(p[0], q[0], t), sbLerp(p[1], q[1], t), sbLerp(p[2], q[2], t)];
+const sbRand = (a, b) => a + Math.random() * (b - a);
+const sbRgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${sbClamp(a)})`;
+function sbRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function sbCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// a soft round glow of one colour (made once per colour, colours rounded so there are few)
+const sbGlows = new Map();
+function sbGlow(c, x, y, rad, col, a) {
+  if (a <= 0.003 || rad <= 0.3) return;
+  const r = Math.min(255, Math.round(col[0] / 8) * 8), g = Math.min(255, Math.round(col[1] / 8) * 8), b = Math.min(255, Math.round(col[2] / 8) * 8), key = r + ',' + g + ',' + b;
+  let s = sbGlows.get(key);
+  if (!s) {
+    s = sbCanvas(128, 128); const x2 = s.getContext('2d'), gr = x2.createRadialGradient(64, 64, 0, 64, 64, 64), f = v => `rgba(${r},${g},${b},${v})`;
+    gr.addColorStop(0, f(1)); gr.addColorStop(0.08, f(0.75)); gr.addColorStop(0.25, f(0.25)); gr.addColorStop(0.55, f(0.06)); gr.addColorStop(1, f(0));
+    x2.fillStyle = gr; x2.fillRect(0, 0, 128, 128); sbGlows.set(key, s);
+  }
+  c.globalAlpha = Math.min(1, a); c.drawImage(s, x - rad, y - rad, rad * 2, rad * 2);
+}
+const sbSpike = (() => { const c = sbCanvas(256, 16), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 256, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 7, 256, 2); x.globalAlpha = 0.25; x.fillRect(0, 5, 256, 6); return c; })();
+function sbSpikes(c, x, y, len, wid, a) {   // the four light spikes of a very bright point
+  if (a <= 0.003 || len < 1) return;
+  c.globalAlpha = Math.min(1, a); c.drawImage(sbSpike, x - len, y - wid * 4, len * 2, wid * 8);
+  c.save(); c.translate(x, y); c.rotate(Math.PI / 2); c.drawImage(sbSpike, -len, -wid * 4, len * 2, wid * 8); c.restore();
+}
+function sbWedge(c, x, y, an, L, half, col, a) {   // a beam fading out from a point
+  if (L < 2 || a <= 0.003) return;
+  const g = c.createRadialGradient(x, y, 0, x, y, L); g.addColorStop(0, sbRgba(col, a)); g.addColorStop(0.4, sbRgba(col, a * 0.35)); g.addColorStop(1, sbRgba(col, 0));
+  c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, L, an - half, an + half); c.closePath(); c.fill();
+}
+// tileable value noise, for the nebulae
+function sbNoise(r) {
+  const g = new Float32Array(65536); for (let i = 0; i < 65536; i++) g[i] = r();
+  return (x, y, per) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, m = per - 1;
+    const x0 = xi & m, x1 = (xi + 1) & m, y0 = (yi & m) << 8, y1 = ((yi + 1) & m) << 8;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), a = g[y0 + x0], b = g[y0 + x1], c = g[y1 + x0], d = g[y1 + x1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+}
+function sbFbm(n, u, v, oct, P) { let s = 0, a = 0.5, f = 1, nn = 0; for (let o = 0; o < oct; o++) { s += a * n(u * f, v * f, P * f); nn += a; a *= 0.5; f *= 2; } return sbClamp(0.5 + (s / nn - 0.5) * 2.1); }
+// the nebula picture (one tile that repeats), made a few rows per frame so starting the game never stalls
+const SB_NS = 384;
+function sbNebStep() {
+  if (SB.neb) return;
+  if (!SB.nebImg) { const r = sbRng(7); SB.nf = [0, 1, 2, 3, 4, 5, 6].map(() => sbNoise(r)); SB.nebImg = new ImageData(SB_NS, SB_NS); }
+  const [nh, no, nb, nd, nm, w1, w2] = SB.nf, S = SB_NS, d = SB.nebImg.data;
+  for (let j = SB.nebRow, je = Math.min(S, SB.nebRow + 20); j < je; j++) for (let i = 0; i < S; i++) {
+    const u = i / S * 4, v = j / S * 4;
+    const uu = u + (sbFbm(w1, u, v, 3, 4) - 0.5) * 1.3, vv = v + (sbFbm(w2, u, v, 3, 4) - 0.5) * 1.3;
+    const mask = sbStep(0.42, 0.8, sbFbm(nm, i / S * 2, j / S * 2, 3, 2));
+    const h = sbFbm(nh, uu, vv, 6, 4), o = sbFbm(no, uu, vv, 6, 4), b = sbFbm(nb, uu, vv, 5, 4), du = sbFbm(nd, u, v, 6, 4);
+    const Hy = Math.pow(sbStep(0.45, 0.85, h), 1.5), O = Math.pow(sbStep(0.5, 0.88, o), 1.7), B = sbStep(0.55, 0.9, b) * 0.55;
+    const rid = Math.pow(1 - Math.abs(2 * h - 1), 12) * 0.6;   // thin bright filaments along the clouds' edges
+    const m = mask * (1 - 0.9 * sbStep(0.45, 0.72, du)), k = (j * S + i) * 4;   // (dust lanes darken them)
+    d[k] = Math.min(255, (Hy * 215 + O * 25 + B * 50 + rid * 150) * m);
+    d[k + 1] = Math.min(255, (Hy * 48 + O * 170 + B * 88 + rid * 70) * m);
+    d[k + 2] = Math.min(255, (Hy * 72 + O * 185 + B * 225 + rid * 80) * m);
+    d[k + 3] = 255;
+  }
+  SB.nebRow += 20;
+  if (SB.nebRow >= S) { SB.neb = sbCanvas(S, S); SB.neb.getContext('2d').putImageData(SB.nebImg, 0, 0); SB.nebImg = SB.nf = null; }
+}
+// distant galaxies and pulsing stars: fixed, in tiles that repeat
+function sbGalaxy(kind, r) {
+  const S = 192, m = 96, c = sbCanvas(S, S), x = c.getContext('2d'); x.globalCompositeOperation = 'lighter';
+  if (kind === 0) {   // a spiral
+    sbGlow(x, m, m, 60, [200, 190, 235], 0.28); sbGlow(x, m, m, 24, [255, 225, 170], 0.95);
+    const tmax = Math.log(85 / 6) / 0.3;
+    for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 520; i++) {
+      const t = Math.pow(r(), 0.75) * tmax, rr = 6 * Math.exp(0.3 * t), an = t + arm * Math.PI + (r() - 0.5) * 0.35;
+      sbGlow(x, m + Math.cos(an) * rr + (r() - 0.5) * rr * 0.16, m + Math.sin(an) * rr + (r() - 0.5) * rr * 0.16, 1.5 + r() * 3, r() < 0.1 ? [255, 140, 185] : [170, 200, 255], 0.15 + r() * 0.3);
+    }
+  } else if (kind === 1) {   // an elliptical
+    sbGlow(x, m, m, 80, [255, 215, 170], 0.55); sbGlow(x, m, m, 28, [255, 230, 195], 0.8); sbGlow(x, m, m, 8, [255, 245, 225], 0.9);
+  } else {   // a disc seen edge-on, with its dust lane
+    x.save(); x.translate(m, m); x.scale(1, 0.16); sbGlow(x, 0, 0, 92, [235, 222, 205], 0.65); sbGlow(x, 0, 0, 40, [255, 236, 210], 0.6); x.restore();
+    sbGlow(x, m, m, 12, [255, 235, 200], 0.8);
+    x.globalCompositeOperation = 'destination-out'; x.globalAlpha = 1; x.fillStyle = 'rgba(0,0,0,0.75)'; x.fillRect(m - 80, m - 1, 160, 2.2);
+  }
+  return c;
+}
+const SB_T3 = 2600, SB_P3 = 0.14, SB_T2 = 1536, SB_P2 = 0.25;
+let sbGal = null, sbVar = null;
+function sbSky() {
+  const r = sbRng(99); sbGal = []; sbVar = [];
+  for (let i = 0; i < 11; i++) { const kind = r() < 0.55 ? 0 : r() < 0.5 ? 1 : 2;
+    sbGal.push({ x: r() * SB_T3, y: r() * SB_T3, spr: sbGalaxy(kind, r), size: kind === 2 ? 40 + r() * 50 : 22 + r() * 46, rot: r() * SB_TAU,
+      incl: kind === 0 ? 0.35 + r() * 0.65 : kind === 1 ? 0.6 + r() * 0.35 : 1, spin: (r() - 0.5) * 0.006, a: 0.45 + r() * 0.4 }); }
+  const cols = [[210, 225, 255], [255, 250, 240], [255, 236, 205], [255, 206, 160]];
+  for (let i = 0; i < 14; i++) sbVar.push({ x: r() * SB_T2, y: r() * SB_T2, per: 2.5 + r() * 6, ph: r(), col: cols[Math.floor(r() * 4)] });
+}
+// ---- the events. Each: how long it lasts and fades in and out (s), how likely it is to be picked (w), where its name tag goes (lab)
+function sbShell() {   // a supernova's remnant: a broken, stringy shell, red hydrogen outside and teal oxygen inside
+  const S = 320, m = S / 2, R0 = S / 2 / 1.2, c = sbCanvas(S, S), x = c.getContext('2d'), n = sbNoise(Math.random); x.globalCompositeOperation = 'lighter';
+  const g = x.createRadialGradient(m, m, 0, m, m, R0); g.addColorStop(0, 'rgba(60,170,190,0.07)'); g.addColorStop(0.85, 'rgba(80,190,200,0.16)'); g.addColorStop(1, 'rgba(80,190,200,0)');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2200; i++) {
+    const th = Math.random() * SB_TAU, u = th / SB_TAU * 8, dens = n(u, 0.5, 8) * n(u * 4, 7.7, 32); if (Math.random() > dens * dens * 4) continue;
+    const rr = R0 * (1 + (n(u * 2, 3.3, 16) - 0.5) * 0.24 + (Math.random() - 0.5) * 0.06), p = Math.random();
+    const [col, f] = p < 0.55 ? [[255, 90, 110], 1] : p < 0.9 ? [[90, 220, 215], 0.92] : [[255, 220, 140], 0.97];
+    sbGlow(x, m + Math.cos(th) * rr * f, m + Math.sin(th) * rr * f, sbRand(2.5, 7), col, sbRand(0.18, 0.45));
+  }
+  x.globalAlpha = 1; x.lineCap = 'round';
+  for (let i = 0; i < 110; i++) { const th = Math.random() * SB_TAU, r1 = R0 * sbRand(0.65, 0.95), r2 = r1 + R0 * sbRand(0.05, 0.3), th2 = th + sbRand(-0.06, 0.06);
+    x.strokeStyle = Math.random() < 0.6 ? `rgba(255,130,140,${sbRand(0.06, 0.2)})` : `rgba(110,220,215,${sbRand(0.05, 0.16)})`; x.lineWidth = sbRand(0.6, 1.6);
+    x.beginPath(); x.moveTo(m + Math.cos(th) * r1, m + Math.sin(th) * r1); x.lineTo(m + Math.cos(th2) * r2, m + Math.sin(th2) * r2); x.stroke(); }
+  return c;
+}
+function sbPlanetary(variant) {   // a ring, or two lobes (a "butterfly"), around a white dwarf
+  const S = 256, m = 128, c = sbCanvas(S, S), x = c.getContext('2d'); x.globalCompositeOperation = 'lighter';
+  if (variant === 0) {
+    const rx = 74, ry = 60;
+    x.save(); x.translate(m, m); x.scale(1, ry / rx);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, 'rgba(70,190,225,0.32)'); g.addColorStop(0.75, 'rgba(90,215,200,0.22)'); g.addColorStop(1, 'rgba(90,215,200,0)');
+    x.fillStyle = g; x.fillRect(-m, -m * 2, S, S * 2); x.restore();
+    for (let i = 0; i < 620; i++) { const th = Math.random() * SB_TAU, f = 1 + (Math.random() - 0.5) * 0.14;
+      sbGlow(x, m + Math.cos(th) * rx * f, m + Math.sin(th) * ry * f, sbRand(5, 12), Math.random() < 0.7 ? [255, 110, 90] : [255, 195, 120], sbRand(0.1, 0.28)); }
+    for (let i = 0; i < 170; i++) { const th = Math.random() * SB_TAU, f = sbRand(1.22, 1.5);
+      sbGlow(x, m + Math.cos(th) * rx * f, m + Math.sin(th) * ry * f, sbRand(10, 18), [200, 60, 95], sbRand(0.05, 0.1)); }
+  } else {
+    for (const sd of [-1, 1]) {
+      const cx = m + sd * 56, rx = 54, ry = 36;
+      x.save(); x.translate(cx, m); x.scale(1, ry / rx);
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, 'rgba(80,200,230,0.22)'); g.addColorStop(0.8, 'rgba(150,120,255,0.14)'); g.addColorStop(1, 'rgba(150,120,255,0)');
+      x.fillStyle = g; x.fillRect(-rx, -rx, rx * 2, rx * 2); x.restore();
+      for (let i = 0; i < 420; i++) { const th = Math.random() * SB_TAU, f = 1 + (Math.random() - 0.5) * 0.12, px = Math.cos(th) * rx * f;
+        if (sd * px < -rx * 0.75) continue;   // (open at the waist)
+        sbGlow(x, cx + px, m + Math.sin(th) * ry * f, sbRand(3, 8), Math.random() < 0.75 ? [255, 100, 115] : [255, 180, 130], sbRand(0.08, 0.22)); }
+    }
+    sbGlow(x, m, m, 26, [255, 220, 180], 0.45);
+  }
+  return c;
+}
+function sbDisk(c, a, k, front) {   // a black hole's hot disk, back or front half: brighter on the side turning toward us
+  const R = a.R, inc = a.incl;
+  if (k < 0) { k = -k;   // (the rings, for its pictures)
+  c.globalAlpha = 1;
+  for (let j = 0; j < 12; j++) {
+    const rr = R * (1.55 + j * 0.17), heat = j / 11, col = [255, sbLerp(240, 110, heat), sbLerp(210, 40, heat)], al = k * 0.55 * (1 - heat * 0.75);
+    const g = c.createLinearGradient(-rr, 0, rr, 0); g.addColorStop(0, sbRgba(col, al * 0.28)); g.addColorStop(1, sbRgba(col, al));
+    c.strokeStyle = g; c.lineWidth = R * 0.2; c.beginPath(); c.ellipse(0, 0, rr, rr * inc, 0, front ? 0 : Math.PI, front ? Math.PI : SB_TAU); c.stroke();
+  }
+  return; }
+  for (const s of a.spots) {   // (hot spots going round, each frame)
+    const ph = s.ph + a.age * 1.4 * Math.pow(1.5 / s.r, 1.5), sn = Math.sin(ph); if ((sn > 0) !== front) continue;
+    sbGlow(c, Math.cos(ph) * R * s.r, sn * R * s.r * inc, R * 0.32, [255, 225, 175], k * (0.6 + 0.38 * Math.cos(ph)) * 0.8);
+  }
+}
+function sbBH(a, front) {   // a black hole's picture behind its shadow (glow, Einstein ring, back of the disk) or in front of it (photon ring, the disk's far side bent over the top, front of the disk)
+  const R = a.R, E = R * 8, SS = 1.5, S = Math.ceil(E * 2 * SS), c = sbCanvas(S, S), x = c.getContext('2d');
+  x.globalCompositeOperation = 'lighter'; x.translate(S / 2, S / 2); x.scale(SS, SS); x.rotate(a.rot);
+  if (!front) {
+    sbGlow(x, 0, 0, R * 7, [255, 150, 70], 0.1);
+    x.globalAlpha = 1; x.strokeStyle = sbRgba([190, 205, 255], 0.07); x.lineWidth = 7; x.beginPath(); x.arc(0, 0, R * 3, 0, SB_TAU); x.stroke();   // (the Einstein ring)
+    x.strokeStyle = sbRgba([210, 220, 255], 0.12); x.lineWidth = 1; x.stroke();
+    sbDisk(x, a, -1, false);
+  } else {
+    x.globalAlpha = 1;
+    x.strokeStyle = sbRgba([255, 200, 150], 0.18); x.lineWidth = 5; x.beginPath(); x.arc(0, 0, R * 1.04, 0, SB_TAU); x.stroke();
+    x.strokeStyle = sbRgba([255, 228, 185], 0.9); x.lineWidth = 1.3; x.beginPath(); x.arc(0, 0, R * 1.03, 0, SB_TAU); x.stroke();
+    for (const [rx, ry, lw, al] of [[1.6, 1.34, 0.24, 0.5], [1.28, 1.13, 0.12, 0.45]]) {
+      const g = x.createLinearGradient(-R * rx, 0, R * rx, 0); g.addColorStop(0, sbRgba([255, 190, 120], al * 0.35)); g.addColorStop(1, sbRgba([255, 225, 180], al));
+      x.strokeStyle = g; x.lineWidth = R * lw; x.beginPath(); x.ellipse(0, 0, R * rx, R * ry, 0, Math.PI, SB_TAU); x.stroke(); }
+    x.strokeStyle = sbRgba([255, 200, 140], 0.2); x.lineWidth = R * 0.1; x.beginPath(); x.ellipse(0, 0, R * 1.25, R * 1.12, 0, 0, Math.PI); x.stroke();
+    sbDisk(x, a, -1, true);
+  }
+  return c;
+}
+function sbPic(c, img, x, y, half, k) { c.globalAlpha = Math.min(1, k); c.drawImage(img, x - half, y - half, half * 2, half * 2); if (k > 1) { c.globalAlpha = Math.min(1, k - 1); c.drawImage(img, x - half, y - half, half * 2, half * 2); } }   // (stronger than 1: drawn again, adding)
+const SB_EV = {
+  pulsar: { name: 'Pulsar', dur: 34, fin: 2.5, fout: 4, w: 3, lab: () => 30,
+    init(a) { const tilt = sbRand(0.35, 0.7), phi = sbRand(0, SB_TAU); a.alp = tilt + sbRand(0.04, 0.16); a.w = SB_TAU / sbRand(1.3, 2.2);   // (a slow spin: a gentle pulse, not a flicker)
+      a.A = [Math.sin(tilt) * Math.cos(phi), Math.sin(tilt) * Math.sin(phi), Math.cos(tilt)];
+      const ul = Math.hypot(a.A[1], a.A[0]); a.u = [a.A[1] / ul, -a.A[0] / ul, 0];
+      a.v = [a.A[1] * a.u[2] - a.A[2] * a.u[1], a.A[2] * a.u[0] - a.A[0] * a.u[2], a.A[0] * a.u[1] - a.A[1] * a.u[0]]; },
+    draw(c, a, x, y, k) {   // two beams around a tilted spin axis, seen in 3D: it brightens when a beam points at us
+      const ang = a.w * a.age, c1 = Math.cos(ang), s1 = Math.sin(ang), ca = Math.cos(a.alp), sa = Math.sin(a.alp);
+      const b = [0, 1, 2].map(i => ca * a.A[i] + sa * (c1 * a.u[i] + s1 * a.v[i]));
+      sbGlow(c, x, y, 80, [120, 110, 255], 0.12 * k);
+      for (const s of [1, -1]) {
+        const bx = b[0] * s, by = b[1] * s, bz = b[2] * s, L = 300 * Math.hypot(bx, by), an = Math.atan2(by, bx);
+        sbWedge(c, x, y, an, L, 0.12, [140, 170, 255], 0.1 * k); sbWedge(c, x, y, an, L, 0.045, [190, 215, 255], 0.32 * k);
+        const fl = Math.pow(Math.max(0, bz), 8);
+        if (fl > 0.01) { sbGlow(c, x, y, 16 + 55 * fl, [190, 215, 255], 0.8 * k * fl); sbSpikes(c, x, y, 30 + 110 * fl, 1.4, k * fl * 0.6); }
+      }
+      sbGlow(c, x, y, 10, [200, 220, 255], 0.9 * k); sbGlow(c, x, y, 3, [255, 255, 255], k);
+    } },
+  supernova: { name: 'Supernova', dur: 44, fin: 0.01, fout: 9, w: 2, lab: a => 26 + Math.min(150, a.age * 7),
+    init(a) { a.rot = sbRand(0, SB_TAU); a.shell = sbShell(); },
+    draw(c, a, x, y, k) {   // brightens over a second and a half, fades from white to orange, then its shell spreads out
+      const t = a.age, L = t < 1.4 ? Math.pow(t / 1.4, 3) : Math.exp(-(t - 1.4) / 5);
+      const col = t < 2 ? [255, 255, 255] : sbLerpC([255, 240, 215], [255, 120, 60], sbClamp((t - 2) / 10));
+      if (t > 1.6) { const st = t - 1.6, r = 6 + 165 * (1 - Math.exp(-st / 12));
+        c.save(); c.globalAlpha = Math.min(1, k * Math.min(1, st / 2.5) * 0.95); c.translate(x, y); c.rotate(a.rot + st * 0.004); c.drawImage(a.shell, -r * 1.2, -r * 1.2, r * 2.4, r * 2.4); c.restore(); }
+      sbGlow(c, x, y, 10 + 110 * L, col, k * Math.min(1, L * 1.3));
+      sbGlow(c, x, y, 4 + 20 * L, [255, 255, 255], k * Math.min(1, 0.2 + L));
+      sbSpikes(c, x, y, 30 + 320 * L, 1.6, k * L);
+      if (t > 8) sbGlow(c, x, y, 3, [190, 210, 255], k * 0.7 * Math.min(1, (t - 8) / 4));   // (what is left: a neutron star)
+    } },
+  blackhole: { name: 'Black hole', dur: 50, fin: 5, fout: 6, w: 1, lens: true, lab: a => a.R * 3.6,
+    init(a) { a.R = sbRand(20, 27); a.rot = sbRand(-0.35, 0.35); a.incl = sbRand(0.17, 0.28); a.spots = []; for (let i = 0; i < 18; i++) a.spots.push({ r: sbRand(1.55, 3.4), ph: sbRand(0, SB_TAU) }); a.back = sbBH(a, false); a.front = sbBH(a, true); },
+    draw(c, a, x, y, k) {
+      const R = a.R, E = R * 8;
+      sbPic(c, a.back, x, y, E, k);
+      c.save(); c.translate(x, y); c.rotate(a.rot); sbDisk(c, a, k, false);
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, k); c.fillStyle = '#000'; c.beginPath(); c.arc(0, 0, R, 0, SB_TAU); c.fill();
+      c.globalCompositeOperation = 'lighter'; c.restore();
+      sbPic(c, a.front, x, y, E, k);
+      c.save(); c.translate(x, y); c.rotate(a.rot); sbDisk(c, a, k, true); c.restore();
+    } },
+  quasar: { name: 'Quasar', dur: 56, fin: 5, fout: 6, w: 2, lab: () => 34,
+    init(a) { a.ang = sbRand(0, SB_TAU); a.L = sbRand(150, 230); a.host = sbGalaxy(1, Math.random); a.hrot = sbRand(0, SB_TAU); },
+    draw(c, a, x, y, k) {   // a far galaxy's core and its two jets (the one coming toward us brighter), knots running out along them
+      const t = a.age, fl = 0.85 + 0.15 * Math.sin(t * 3.1) * Math.sin(t * 1.7);
+      c.save(); c.translate(x, y); c.rotate(a.hrot); c.scale(1, 0.7); c.globalAlpha = 0.85 * k; c.drawImage(a.host, -42, -42, 84, 84); c.restore();
+      for (const s of [1, -1]) {
+        const bm = s > 0 ? 1 : 0.35, dx = Math.cos(a.ang) * s, dy = Math.sin(a.ang) * s, ex = x + dx * a.L, ey = y + dy * a.L;
+        const g = c.createLinearGradient(x, y, ex, ey); g.addColorStop(0, sbRgba([160, 195, 255], 0.75 * k * bm)); g.addColorStop(1, sbRgba([160, 195, 255], 0.05 * k * bm));
+        c.globalAlpha = 1; c.strokeStyle = g; c.lineCap = 'round';
+        c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+        c.globalAlpha = 0.25; c.lineWidth = 7; c.stroke();
+        for (let n = 0; n < 6; n++) { const p = (t * 0.09 + n / 6) % 1, d = p * a.L; sbGlow(c, x + dx * d, y + dy * d, 3 + 5 * p, [200, 222, 255], k * bm * (1 - p) * 0.9); }
+        sbGlow(c, ex + dx * 10, ey + dy * 10, 58, [160, 110, 255], 0.22 * k * bm); sbGlow(c, ex, ey, 12, [220, 205, 255], 0.5 * k * bm);
+      }
+      sbGlow(c, x, y, 28, [180, 200, 255], 0.7 * k * fl); sbGlow(c, x, y, 5, [255, 255, 255], k); sbSpikes(c, x, y, 55, 1.2, 0.5 * k);
+    } },
+  grb: { name: 'Gamma-ray burst', dur: 10, fin: 0.01, fout: 3, w: 0.6, lab: () => 30,
+    init(a) { a.ang = sbRand(0, SB_TAU); },
+    draw(c, a, x, y, k) {   // a narrow beam and a bright point over about a second (rising over a quarter of one), then a fading afterglow
+      const t = a.age, F = t < 0.25 ? sbStep(0, 0.25, t) : Math.exp(-(t - 0.25) / 0.5);
+      if (F > 0.01) {
+        for (const s of [1, -1]) { const ex = x + Math.cos(a.ang) * s * 900, ey = y + Math.sin(a.ang) * s * 900, g = c.createLinearGradient(x, y, ex, ey);
+          g.addColorStop(0, sbRgba([230, 220, 255], 0.8 * F * k)); g.addColorStop(1, sbRgba([230, 220, 255], 0)); c.globalAlpha = 1; c.strokeStyle = g; c.lineWidth = 1.5 + 3 * F;
+          c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke(); }
+        sbGlow(c, x, y, 24 + 110 * F, [230, 220, 255], F * k); sbSpikes(c, x, y, 260 * F, 1.8, F * k * 0.8);
+      }
+      const A = t > 0.3 ? Math.exp(-(t - 0.3) / 2.8) : 0;
+      sbGlow(c, x, y, 8 + 14 * A, [255, 205, 155], A * k);
+      c.globalAlpha = 1; c.strokeStyle = sbRgba([255, 190, 150], 0.25 * A * k); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 40 + 120 * t, 0, SB_TAU); c.stroke();
+    } },
+  merger: { name: 'Neutron stars merging', dur: 34, fin: 2, fout: 6, w: 0.8, lab: () => 46,
+    init(a) { a.r0 = 46; a.T = 7.5; a.phi = 0; a.r = a.r0; a.tilt = 0.55; a.rot = sbRand(0, SB_TAU); a.lastRing = -9; a.rings = []; a.merged = false; a.gold = [];
+      for (let i = 0; i < 26; i++) a.gold.push({ ang: sbRand(0, SB_TAU), sp: sbRand(6, 26) }); },
+    update(a, dt) {   // they spiral in faster and faster, sending out ripples (gravitational waves), then merge
+      if (a.age < a.T) { a.r = a.r0 * Math.pow(1 - a.age / a.T, 0.25); const w = 1.8 * Math.pow(a.r0 / Math.max(a.r, 2), 1.5); a.phi += w * dt;
+        if (a.age - a.lastRing > Math.max(0.14, Math.PI / w)) { a.rings.push(a.age); a.lastRing = a.age; } }
+      else if (!a.merged) { a.merged = true; SB.waves.push({ a, t0: SB.t }); }
+      a.label = a.merged ? 'Kilonova' : 'Neutron stars merging';
+    },
+    draw(c, a, x, y, k) {
+      c.globalAlpha = 1; c.lineWidth = 1.2;
+      for (const t0 of a.rings) { const d = a.age - t0, r = d * 230; if (r > 1600) continue;
+        c.strokeStyle = sbRgba([150, 180, 255], 0.1 * k * Math.exp(-d / 2.2) * (t0 / a.T + 0.3)); c.beginPath(); c.arc(x, y, r, 0, SB_TAU); c.stroke(); }
+      if (a.age < a.T) {
+        const cr = Math.cos(a.rot), sr = Math.sin(a.rot);
+        sbGlow(c, x, y, 30 + 30 * (1 - a.r / a.r0), [150, 170, 255], 0.12 * k);
+        for (const s of [1, -1]) { const ox = Math.cos(a.phi) * a.r * s, oy = Math.sin(a.phi) * a.r * s * a.tilt, px = x + ox * cr - oy * sr, py = y + ox * sr + oy * cr;
+          sbGlow(c, px, py, 11, [170, 200, 255], 0.8 * k); sbGlow(c, px, py, 3, [255, 255, 255], k); }
+      } else {   // the merger, a short jet, and the kilonova: blue at first, then red, with the gold it made
+        const m = a.age - a.T, F = m < 0.2 ? m / 0.2 : Math.exp(-(m - 0.2) / 0.5);
+        sbGlow(c, x, y, 30 + 150 * F, [220, 225, 255], F * k); sbSpikes(c, x, y, 220 * F, 1.6, F * k * 0.8);
+        if (m < 1.4) for (const s of [1, -1]) { const ex = x + Math.cos(a.rot + 1.2) * 150 * s, ey = y + Math.sin(a.rot + 1.2) * 150 * s, g = c.createLinearGradient(x, y, ex, ey);
+          g.addColorStop(0, sbRgba([230, 220, 255], (1 - m / 1.4) * Math.min(1, m / 0.2) * 0.7 * k)); g.addColorStop(1, sbRgba([230, 220, 255], 0)); c.globalAlpha = 1; c.strokeStyle = g; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke(); }
+        const KN = Math.min(1, m / 0.8) * Math.exp(-m / 9), col = sbLerpC([140, 170, 255], [255, 90, 60], sbClamp(m / 6));
+        sbGlow(c, x, y, 70 + 60 * sbClamp(m / 8), col, 0.9 * KN * k); sbGlow(c, x, y, 24, [255, 225, 200], KN * k); sbGlow(c, x, y, 160, col, 0.18 * KN * k);
+        for (const g of a.gold) { const d = g.sp * m; sbGlow(c, x + Math.cos(g.ang) * d, y + Math.sin(g.ang) * d, 7, [255, 210, 90], KN * k * (0.5 + 0.5 * Math.sin(SB.t * 3 + g.ang * 7))); }
+      }
+    } },
+  planetary: { name: 'Planetary nebula', dur: 62, fin: 6, fout: 8, w: 2.5, lab: a => a.size * 0.8,
+    init(a) { a.v = Math.random() < 0.55 ? 0 : 1; a.spr = sbPlanetary(a.v); a.rot = sbRand(0, SB_TAU); a.size = sbRand(95, 135); },
+    draw(c, a, x, y, k) {
+      const s = a.size * (1 + 0.06 * a.age / 62);
+      c.save(); c.translate(x, y); c.rotate(a.rot); c.globalAlpha = Math.min(1, k * 0.9); c.drawImage(a.spr, -s, -s, s * 2, s * 2); c.restore();
+      sbGlow(c, x, y, 7, [200, 220, 255], k); sbGlow(c, x, y, 2.2, [255, 255, 255], k);
+    } },
+};
+const sbFade = a => sbClamp(Math.min(a.age / a.ty.fin, (a.dur - a.age) / a.ty.fout));
+function sbSpawn(id) {   // somewhere in the open middle of the view, away from the other events (not under the windows at the sides)
+  const ty = SB_EV[id]; let best = null, bs = -1;
+  for (let i = 0; i < 40; i++) {
+    const x = sbRand(W * 0.28, W * 0.76), y = sbRand(H * 0.18, H * 0.86);   // (a little right and down: the drift carries them up and left)
+    let d = 1e9; for (const a of SB.acts) d = Math.min(d, Math.hypot(a.wx - SB.ox * SB_PA - x, a.wy - SB.oy * SB_PA - y));
+    if (d > bs) { bs = d; best = [x, y]; }
+  }
+  const a = { id, ty, age: 0, dur: ty.dur, wx: best[0] + SB.ox * SB_PA, wy: best[1] + SB.oy * SB_PA, label: ty.name };
+  ty.init(a); SB.acts.push(a); return a;
+}
+function sbEnd() { for (const a of SB.acts) a.dur = Math.min(a.dur, a.age + a.ty.fout * 0.5); }   // (events switched off: the ones showing fade out)
+function sbLens(c, a, x, y, k) {   // a black hole bends the light behind it: each ring around it shows the sky from a smaller ring, mirrored inside the Einstein ring
+  const R = a.R, E = 3 * R * Math.sqrt(k), rMin = R * 0.98, rMax = R * 11, N = 48, q = SB.q;
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  for (let i = 0; i < N; i++) {
+    const r0 = rMin * Math.pow(rMax / rMin, i / N), r1 = rMin * Math.pow(rMax / rMin, (i + 1) / N), rm = (r0 + r1) / 2;
+    let s = 1 - (E * E) / (rm * rm) * (1 - sbStep(0.55 * rMax, rMax, rm)); if (Math.abs(s) < 0.03) s = s < 0 ? -0.03 : 0.03;
+    c.save(); c.beginPath(); c.arc(x, y, r1 + 0.6, 0, SB_TAU); c.arc(x, y, r0, 0, SB_TAU, true); c.clip();
+    const h = r1 * Math.abs(s) + 2;   // (the ring shows the sky from within h of the middle)
+    c.translate(x, y); c.scale(1 / s, 1 / s); c.translate(-x, -y); c.drawImage(SB.deep, (x - h) * q, (y - h) * q, h * 2 * q, h * 2 * q, x - h, y - h, h * 2, h * 2); c.restore();
+  }
+}
+function sbLabel(c, x, y, off, text, a) {
+  if (!pref.spaceNames || a < 0.05) return;
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, a) * 0.85;
+  const lx = x + off * 0.75, ly = y - off * 0.75;
+  c.strokeStyle = 'rgba(143,163,189,0.55)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + off * 0.4, y - off * 0.4); c.lineTo(lx, ly); c.lineTo(lx + 8, ly); c.stroke();
+  c.font = '600 12px "Segoe UI", system-ui, sans-serif'; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(0,0,0,0.85)'; c.lineWidth = 3.5; c.strokeText(text, lx + 11, ly + 4);
+  c.fillStyle = '#c9d4e4'; c.fillText(text, lx + 11, ly + 4);
+}
+function sbDeep(c, str) {   // the fixed far sky: black, the nebulae, the distant galaxies, the pulsing stars
+  c.setTransform(SB.q, 0, 0, SB.q, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'lighter'; c.imageSmoothingQuality = 'high';
+  if (SB.neb) {
+    if (c === SB.x && !SB.pat) SB.pat = c.createPattern(SB.neb, 'repeat');
+    if (c === SB.dx && !SB.dpat) SB.dpat = c.createPattern(SB.neb, 'repeat');
+    const pat = c === SB.x ? SB.pat : SB.dpat;
+    SB.nebA = Math.min(1, SB.nebA + 0.02);   // (fading in once made)
+    for (const [sc, p, dx, dy, al] of [[5.4, 0.08, 0, 0, 0.23], [7.1, 0.11, SB.t * 2.2, SB.t * 0.9, 0.15]]) {   // two layers drifting past each other: the clouds slowly change shape
+      pat.setTransform(new DOMMatrix().translate(-SB.ox * p + dx + 300, -SB.oy * p + dy + 140).scale(sc));
+      c.globalAlpha = Math.min(1, al * str * SB.nebA); c.fillStyle = pat; c.fillRect(0, 0, W, H);
+    }
+  }
+  const gx = SB.ox * SB_P3, gy = SB.oy * SB_P3;
+  for (let ti = Math.floor((gx - 200) / SB_T3); ti <= Math.floor((gx + W + 200) / SB_T3); ti++) for (let tj = Math.floor((gy - 200) / SB_T3); tj <= Math.floor((gy + H + 200) / SB_T3); tj++) for (const g of sbGal) {
+    const x = g.x + ti * SB_T3 - gx, y = g.y + tj * SB_T3 - gy; if (x < -150 || y < -150 || x > W + 150 || y > H + 150) continue;
+    c.save(); c.translate(x, y); c.rotate(g.rot + SB.t * g.spin); c.scale(1, g.incl); c.globalAlpha = Math.min(1, g.a * Math.min(1.3, str)); c.drawImage(g.spr, -g.size, -g.size, g.size * 2, g.size * 2); c.restore();
+  }
+  const vx = SB.ox * SB_P2, vy = SB.oy * SB_P2;   // Cepheids: brighten quickly, fade slowly, each at its own pace
+  for (let ti = Math.floor((vx - 20) / SB_T2); ti <= Math.floor((vx + W + 20) / SB_T2); ti++) for (let tj = Math.floor((vy - 20) / SB_T2); tj <= Math.floor((vy + H + 20) / SB_T2); tj++) for (const v of sbVar) {
+    const x = v.x + ti * SB_T2 - vx, y = v.y + tj * SB_T2 - vy; if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+    const p = (SB.t / v.per + v.ph) % 1, f = p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85;
+    sbGlow(c, x, y, 2.5 + 5 * f, v.col, (0.15 + 0.55 * f) * Math.min(1.2, str)); sbGlow(c, x, y, 1.3, [255, 255, 255], (0.3 + 0.4 * f) * Math.min(1.2, str));
+  }
+  c.globalAlpha = 1;
+}
+// each frame of play, before the galaxy is drawn: move, run and draw the background (onto SB.cv)
+function sbFrame(dt) {
+  SB.on = started && pref.space !== 'off';
+  if (!SB.on) { if (SB.acts.length) { SB.acts.length = 0; SB.waves.length = 0; } SB.lcx = null; return; }
+  const q = Math.min(dpr, 1.5), w = Math.max(1, Math.round(W * q)), h = Math.max(1, Math.round(H * q));
+  if (!SB.cv) { SB.cv = sbCanvas(w, h); SB.x = SB.cv.getContext('2d'); sbSky(); }
+  let fresh = false; if (SB.cv.width !== w || SB.cv.height !== h) { SB.cv.width = w; SB.cv.height = h; fresh = true; }
+  SB.q = q; SB.t += dt;
+  // the camera's movement on screen moves the background a fraction of it (a jump across the galaxy only shifts it some)
+  if (SB.lcx !== null) { let dx = (camX - SB.lcx) * zoom, dy = (camY - SB.lcy) * zoom; const m = Math.hypot(dx, dy); if (m > 1500) { dx *= 1500 / m; dy *= 1500 / m; } SB.ox += dx; SB.oy += dy; }
+  if (pref.spaceDrift) { SB.ox += SB_DRIFT[0] * dt; SB.oy += SB_DRIFT[1] * dt; }   // the slow drift (events go up and left with it)
+  const moved = SB.lcx !== camX || SB.lcy !== camY; SB.lcx = camX; SB.lcy = camY;
+  sbNebStep();
+  // the events: now and then a new one (one or two at a time, a minute or two apart)
+  for (const a of SB.acts) { a.age += dt; if (a.ty.update) a.ty.update(a, dt); }
+  for (let i = SB.acts.length - 1; i >= 0; i--) if (SB.acts[i].age >= SB.acts[i].dur) SB.acts.splice(i, 1);
+  if (pref.spaceEv && SB.acts.length < 2 && SB.t > SB.next) {
+    const pool = Object.keys(SB_EV).filter(id => !SB.acts.some(a => a.id === id));
+    let r = Math.random() * pool.reduce((s, id) => s + SB_EV[id].w, 0), pick = pool[0];
+    for (const id of pool) { r -= SB_EV[id].w; if (r <= 0) { pick = id; break; } }
+    sbSpawn(pick); SB.next = SB.t + sbRand(45, 110);
+  }
+  if (!pref.spaceEv && SB.acts.length) sbEnd();
+  if (!fresh && !moved && SB.t - SB.drawn < 1 / 65) return;
+  SB.drawn = SB.t;
+  const str = SB_STR[pref.space], c = SB.x, lens = SB.acts.some(a => a.ty.lens);
+  if (lens) {   // a black hole needs the far sky as a picture of its own, to bend
+    if (!SB.deep) { SB.deep = sbCanvas(w, h); SB.dx = SB.deep.getContext('2d'); }
+    if (SB.deep.width !== w || SB.deep.height !== h) { SB.deep.width = w; SB.deep.height = h; }
+    sbDeep(SB.dx, str); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.drawImage(SB.deep, 0, 0);
+    c.setTransform(q, 0, 0, q, 0, 0);
+    for (const a of SB.acts) if (a.ty.lens) sbLens(c, a, a.wx - SB.ox * SB_PA, a.wy - SB.oy * SB_PA, sbFade(a));
+  } else sbDeep(c, str);
+  for (const a of SB.acts) { c.globalCompositeOperation = 'lighter'; a.ty.draw(c, a, a.wx - SB.ox * SB_PA, a.wy - SB.oy * SB_PA, sbFade(a) * str); }
+  for (let i = SB.waves.length - 1; i >= 0; i--) {   // a merger's gravitational wave: a faint ring running out across the screen
+    const v = SB.waves[i], x = v.a.wx - SB.ox * SB_PA, y = v.a.wy - SB.oy * SB_PA, r = (SB.t - v.t0) * 520;
+    if (r > Math.hypot(W, H) + 400) { SB.waves.splice(i, 1); continue; }
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1;
+    c.strokeStyle = sbRgba([170, 190, 255], 0.05 * str); c.lineWidth = 16; c.beginPath(); c.arc(x, y, r, 0, SB_TAU); c.stroke();
+    c.strokeStyle = sbRgba([190, 205, 255], 0.14 * str); c.lineWidth = 1.5; c.stroke();
+  }
+  for (const a of SB.acts) sbLabel(c, a.wx - SB.ox * SB_PA, a.wy - SB.oy * SB_PA, a.ty.lab(a), a.label, sbFade(a) * (a.id === 'grb' ? sbClamp(a.age / 0.3) : 1));
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  SB.dirty = true;
+}
+// in the WebGL pass: this frame's background as the first thing in the framebuffer that is bound (instead of plain black)
+function sbBlit(gl, w, h) {
+  if (!started || !SB.on || !SB.cv || !post.prog) return false;
+  gl.activeTexture(gl.TEXTURE0);
+  if (!SB.tex) { SB.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, SB.tex);
+    for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
+    SB.dirty = true; }
+  gl.bindTexture(gl.TEXTURE_2D, SB.tex);
+  if (SB.dirty) {
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SB.cv); } catch (e) { return false; }
+    SB.dirty = false;
+  }
+  gl.useProgram(post.prog); gl.bindVertexArray(post.vao); gl.disable(gl.BLEND);   // (the effects pass with every effect at 0: a plain copy)
+  gl.uniform2f(post.u.res, w, h); gl.uniform1f(post.u.k, 0); gl.uniform1f(post.u.ca, 0); gl.uniform1f(post.u.crt, 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
+  return true;
+}
+
 function render(time) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); stationSpin = time * 0.1; hpUpdate();
   const G = gs.on = started && !hdrOn && gsReady(); gs.n = 0;   // the black, the borders and the stars through WebGL (see gs)
   if (G) ctx.clearRect(0, 0, W, H);   // (see-through: the stars are under this canvas)
+  else if (started && SB.on && SB.cv) ctx.drawImage(SB.cv, 0, 0, W, H);   // (the living background, see sbFrame)
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }   // true black: on an OLED screen these pixels are off
   const hw = W / 2, hh = H / 2;
   const x0 = camX - hw / zoom, x1 = camX + hw / zoom, y0 = camY - hh / zoom, y1 = camY + hh / zoom;
@@ -8934,7 +9392,7 @@ function frame(now) {
 
   if (!won && collected >= N) { won = true; galaxyDone(); }
 
-  render(now / 1000); postFrame();
+  sbFrame(fdt); render(now / 1000); postFrame();
   // more than 3 seconds of frames slower than ~28 fps with detailed stars on: Pip asks whether to switch to simple stars
   // (once each time the game is started; he waits until he isn't busy with something else)
   if (wasDetailed && !lagAsked) {
@@ -9832,6 +10290,10 @@ function refreshSettings() {
   $('setUi').value = pref.ui; $('setUiN').textContent = pref.ui + '%';
   $('setFx').value = pref.fxv; $('setFxN').textContent = pref.fxv ? pref.fxv + '%' : 'off';
   swSet('setCrt', pref.crt); swSet('setScan', pref.scan); swSet('setChroma', pref.chroma);
+  for (const b of $('spaceRow').children) b.classList.toggle('on', b.dataset.sp === pref.space);
+  swSet('setSpaceDrift', pref.spaceDrift); swSet('setSpaceEv', pref.spaceEv); swSet('setSpaceNames', pref.spaceNames);
+  $('setSpaceDrift').disabled = pref.space === 'off';
+  $('setSpaceEv').disabled = pref.space === 'off'; $('setSpaceNames').disabled = pref.space === 'off' || !pref.spaceEv;
   for (const b of $('touchMode').children) b.classList.toggle('on', b.dataset.tm === pref.touch);
   $('touchHelp').textContent = touchDrag() ? 'Moves the galaxy under your cursor, which stays in the middle of the screen' : 'A joystick appears where you touch: drag that way to move your cursor and collect';
   $('setCrt').disabled = $('setChroma').disabled = hdrOn || post.failed;
@@ -9935,6 +10397,10 @@ $('setBright').oninput = e => { pref.bright = +e.target.value; savePref(); refre
 $('setUi').oninput = e => { $('setUiN').textContent = e.target.value + '%'; };            // shown while dragging…
 $('setUi').onchange = e => { pref.ui = +e.target.value; savePref(); resize(); refreshSettings(); };   // …applied on release, so the slider does not move under the mouse
 $('setHdr').onclick = () => { pref.hdr = !pref.hdr; savePref(); refreshSettings(); };
+$('spaceRow').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) return; pref.space = b.dataset.sp; savePref(); refreshSettings(); };   // the living background (see sbFrame)
+$('setSpaceDrift').onclick = () => { pref.spaceDrift = !pref.spaceDrift; savePref(); refreshSettings(); };
+$('setSpaceEv').onclick = () => { pref.spaceEv = !pref.spaceEv; savePref(); refreshSettings(); };
+$('setSpaceNames').onclick = () => { pref.spaceNames = !pref.spaceNames; savePref(); refreshSettings(); };
 $('setFx').oninput = e => { pref.fxv = +e.target.value; savePref(); refreshSettings(); };   // 0 = off … 100% = full
 for (const [id, k] of [['setCrt', 'crt'], ['setScan', 'scan'], ['setChroma', 'chroma']]) $(id).onclick = () => { pref[k] = !pref[k]; if (k === 'crt') pref.crtSet = true; savePref(); screenFx(); refreshSettings(); };
 // ---- the Esc menu: resume, team, co-op, settings, and save & exit (or disconnect, for a guest)
@@ -10223,7 +10689,7 @@ function idleTick(dt) {
 function idleLesson() {
   const n = idleHelpers().length, one = n === 1, them = one ? 'it' : 'them', ap = DEFS.find(d => d.id === 'auto');
   const apTip = !up.auto ? (inMode(ap) && !gated(ap) ? ' Or get <b>Autopilot</b> in the Fleet Hangar, and idle helpers find work on their own.' : '')
-    : apMode === 0 ? ' Or switch <b>Autopilot</b> back on in the Fleet Hangar, and idle helpers find work on their own.' : '';
+    : idleHelpers().some(d => !apK[d.kind]) ? ' Or switch <b>Autopilot</b> back on for them in the Fleet Hangar, and idle helpers find work on their own.' : '';
   return [{ ask: true, yes: one ? 'Select it' : 'Select them', no: 'Not now',
     text: () => (one ? 'One of your helpers is' : '<b>' + n + ' helpers</b> are') + ' <b>idle</b>: the yellow light means there’s nothing left for ' + them +
       ' in ' + (one ? 'its' : 'their') + ' sector. Want me to select ' + them + '? Then click a spot with stars (or on the minimap) to send ' + them + ' there.' + apTip,
