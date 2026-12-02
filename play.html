@@ -237,6 +237,8 @@
   #settingsBox .kfoot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 14px; }   /* (under Sectors, where the left column is shorter) */
   #settingsBox .kfoot .sbtn { padding: 5px 12px; }
   #settingsBox .kfoot .snote { margin: 0 2px; line-height: 1.4; }
+  #settingsBox .kspd { margin-top: 14px; }
+  #settingsBox .sr:has(input[type=range]:disabled) { opacity: .45; }   /* (Joystick speed while Drag the galaxy is picked) */
   #settingsBox .kfoot .snote b { color: #dbe4f0; font-weight: 600; }
   #settingsBox .mhead { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
   #settingsBox .mhead h4 { margin: 0 0 0 2px; }
@@ -785,6 +787,38 @@
   #skBox #skNext.on { display: inline-block; }
   #skBox #skNext:hover { background: #352760; }
   /* the window that greets you in a Challenge world: what is different from Linear */
+  /* space lessons: a space event's info, or a question about it (see SL) */
+  #slBox { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(4, 6, 12, .55); }
+  #slBox.show { display: flex; }
+  #slBox .card { position: relative; width: min(460px, calc(100vw / var(--ui, 1) - 32px)); max-height: calc(100vh / var(--ui, 1) - 32px); overflow-y: auto; box-sizing: border-box; padding: 18px 22px 16px; zoom: var(--ui, 1); }
+  #slBox.ask .card { border-color: rgba(255, 212, 71, .38); }
+  #slBox.done .card { border-color: rgba(125, 220, 154, .35); }
+  #slBox .slTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #slKick { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5aa8ff; }
+  #slBox.ask #slKick { color: #ffd447; }
+  #slBox.done #slKick { color: #7ddc9a; }
+  #slPips { display: inline-flex; gap: 4px; }
+  #slPips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #3a4c6a; box-sizing: border-box; }
+  #slPips i.ok { background: #ffd447; border-color: #ffd447; box-shadow: 0 0 6px rgba(255, 212, 71, .5); }
+  #slBox h2 { margin: 6px 0 10px; color: #fff; font-size: 21px; font-weight: 750; }
+  #slBox ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+  #slBox li { position: relative; padding-left: 16px; color: #c5d1e0; font-size: 13.5px; line-height: 1.5; }
+  #slBox li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: #5aa8ff; }
+  #slBox li b { color: #fff; }
+  #slBox .slQ { margin: 0 0 12px; color: #fff; font-size: 15.5px; line-height: 1.45; }
+  #slBox .slOpts { display: grid; gap: 7px; }
+  #slBox .slOpts button { font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; color: #dbe4f0; padding: 10px 12px; border-radius: 9px; background: #111a2a; border: 1px solid #2c3a52; }
+  #slBox .slOpts button:hover:not(:disabled) { border-color: #5aa8ff; background: #16223a; }
+  #slBox .slOpts button:disabled { cursor: default; opacity: .55; }
+  #slBox .slOpts button.right { opacity: 1; color: #fff; border-color: #7ddc9a; background: #12261a; }
+  #slBox .slOpts button.wrong { opacity: 1; color: #fff; border-color: #ff7a6b; background: #2a1414; }
+  #slNote { margin: 12px 0 0; color: #8fa3bd; font-size: 12.5px; line-height: 1.45; }
+  #slNote.good { color: #7ddc9a; } #slNote.bad { color: #ff8f80; }
+  #slNote.next { padding: 9px 11px; border-radius: 8px; background: #0f1626; border: 1px solid #22304a; }
+  #slBox .cbtns { display: flex; justify-content: flex-end; margin-top: 12px; }
+  #slBox .cbtns button { font: inherit; cursor: pointer; border-radius: 8px; padding: 8px 16px; color: #dbe4f0; background: none; border: 1px solid #263246; }
+  #slBox .cbtns button.go { color: #fff; border-color: #5aa8ff; background: #17223a; font-weight: 700; }
+  #slBox .cbtns button:hover { background: #22345a; }
   #chalBox { position: fixed; inset: 0; z-index: 88; display: none; align-items: center; justify-content: center; background: rgba(4, 6, 12, .75); }
   #chalBox.show { display: flex; }
   #chalBox .card { position: static; width: min(440px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 24px; zoom: var(--ui, 1); }
@@ -992,12 +1026,12 @@
   #menuBox, #settingsBox, #achBox, #skinBox, #lbBox, #cloudBox, #askBox, #quitBox, #playersBox, #coopBox, #hangarBox, #cacheBox, #cacheStats,
   #chalBox, #demoBox, #infWin, #skBox, #mythBox { background: radial-gradient(ellipse at center, rgba(3, 5, 12, .55), rgba(2, 3, 8, .86)) !important; backdrop-filter: blur(3px); }
   #menuBox .card, #settingsBox .card, #achBox .card, #skinBox .card, #lbBox .card, #cloudBox .card, #askBox .card, #quitBox .card, #playersBox .card,
-  #coopBox .card, #hangarBox .card, #cacheBox .card, #cacheStats .card, #chalBox .card, #demoBox .card, #infWin .card, #hudPrevBox .card {
+  #coopBox .card, #hangarBox .card, #cacheBox .card, #cacheStats .card, #chalBox .card, #demoBox .card, #infWin .card, #hudPrevBox .card, #slBox .card {
     position: relative; background: var(--bq-card); border: 1px solid var(--bq-line); border-radius: 16px; box-shadow: var(--bq-shadow); }
   #settingsBox .card { background: linear-gradient(180deg, rgba(20, 26, 43, .98), rgba(10, 14, 24, .98)); }
   #menuBox .card::before, #settingsBox .card::before, #achBox .card::before, #skinBox .card::before, #lbBox .card::before, #cloudBox .card::before,
   #askBox .card::before, #quitBox .card::before, #playersBox .card::before, #coopBox .card::before, #hangarBox .card::before, #cacheBox .card::before,
-  #cacheStats .card::before, #chalBox .card::before, #demoBox .card::before, #infWin .card::before {
+  #cacheStats .card::before, #chalBox .card::before, #demoBox .card::before, #infWin .card::before, #slBox .card::before {
     content: ''; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(140, 185, 255, .7) 30%, rgba(255, 214, 120, .65) 70%, transparent); }
   #menuBox h2, #achBox h2, #skinBox h2, #lbBox h2, #cloudBox h2, #playersBox h2, #coopBox h2, #askBox h2, #quitBox h2, #settingsBox .snav h2 { letter-spacing: .01em; font-weight: 750; }
@@ -1590,6 +1624,15 @@
     <div class="skFoot"><span id="skNote"></span><button id="skNext"></button><button id="skClose">Close</button></div>
   </div>
 </div>
+<div id="slBox">
+  <div class="card box" role="dialog" aria-modal="true" aria-labelledby="slName">
+    <div class="slTop"><span id="slKick"></span><span id="slPips"></span></div>
+    <h2 id="slName"></h2>
+    <div id="slBody"></div>
+    <p id="slNote"></p>
+    <div class="cbtns"><button id="slClose">Got it</button></div>
+  </div>
+</div>
 <div id="chalBox">
   <div class="card box">
     <h2>Challenge</h2>
@@ -1712,8 +1755,8 @@
         <div class="sgrp">
           <div class="sr"><div class="sl"><b>Nebulae and galaxies</b><small>Glowing gas clouds, distant galaxies and pulsing stars far behind the stars you collect. Off leaves space plain black.</small></div><div class="sc"><div class="seg" id="spaceRow"><button data-sp="off">Off</button><button data-sp="subtle">Subtle</button><button data-sp="normal">Normal</button><button data-sp="vivid">Vivid</button></div></div></div>
           <div class="sr"><div class="sl"><b>Slow drift</b><small>The whole sky glides slowly past, even when you stand still.</small></div><div class="sc"><button id="setSpaceDrift" class="sw" role="switch" aria-label="Slow drift"></button></div></div>
-          <div class="sr"><div class="sl"><b>Space events</b><small>Now and then something real happens back there: a pulsar, a supernova, a black hole bending light, and more. Only to look at.</small></div><div class="sc"><button id="setSpaceEv" class="sw" role="switch" aria-label="Space events"></button></div></div>
-          <div class="sr"><div class="sl"><b>Event names</b><small>A small tag naming each event while it lasts.</small></div><div class="sc"><button id="setSpaceNames" class="sw" role="switch" aria-label="Event names"></button></div></div>
+          <div class="sr"><div class="sl"><b>Space events</b><small>Now and then something real happens back there: a pulsar, a supernova, a black hole bending light, and more. Click one to learn about it and answer questions for achievements.</small></div><div class="sc"><button id="setSpaceEv" class="sw" role="switch" aria-label="Space events"></button></div></div>
+          <div class="sr"><div class="sl"><b>Event names</b><small>A small tag naming each event while it lasts. Its mark shows what a click gives: i for its info, ? for a question.</small></div><div class="sc"><button id="setSpaceNames" class="sw" role="switch" aria-label="Event names"></button></div></div>
         </div>
         <h4>Old-screen looks</h4>
         <div class="sgrp">
@@ -1727,6 +1770,9 @@
         <div class="sph"><h3>Controls</h3><p>Click a key to change it, then press the new one. <b>Esc</b> cancels, <b>Backspace</b> leaves it empty.</p></div>
         <div class="kgrid" id="keyGrid"></div>
         <div class="kfoot"><button id="keyReset" class="sbtn">Reset to defaults</button><span id="keyNote" class="snote"></span></div>
+        <div class="sgrp kspd">
+          <div class="sr"><div class="sl"><b>Camera speed</b><small>How fast the camera keys (W A S D and the arrows) move the view. Holding Faster is still six times this.</small></div><div class="sc wide"><input id="setKeySpd" type="range" min="10" max="100" step="5" aria-label="Camera speed"><span id="setKeySpdN" class="num"></span></div></div>
+        </div>
         <div class="mhead"><h4>Mouse</h4><span class="mswap" title="The right button selects and sends helpers; the left one moves the camera and deselects"><label for="setSwapMouse">Swap left and right buttons</label><button id="setSwapMouse" class="sw" role="switch" aria-label="Swap left and right mouse buttons"></button></span></div>
         <div class="sgrp mlist">
           <div><span class="mk"><kbd>Hover</kbd></span><span>Collect stars</span></div>
@@ -1757,10 +1803,11 @@
         </div>
         <h4>Touch</h4>
         <div class="sgrp">
-          <div class="sr"><div class="sl"><b>One finger</b><small>How a finger moves your cursor on a touch screen.</small></div><div class="sc"><div class="seg" id="touchMode"><button data-tm="joy">Joystick</button><button data-tm="drag">Drag the galaxy</button></div></div></div>
+          <div class="sr"><div class="sl"><b>One finger</b><small>How one finger moves the galaxy under your cursor on a touch screen.</small></div><div class="sc"><div class="seg" id="touchMode"><button data-tm="joy">Joystick</button><button data-tm="drag">Drag the galaxy</button></div></div></div>
+          <div class="sr" id="joySpdRow"><div class="sl"><b>Joystick speed</b><small>How fast the joystick moves your cursor and the view, at a full push.</small></div><div class="sc wide"><input id="setJoySpd" type="range" min="10" max="100" step="5" aria-label="Joystick speed"><span id="setJoySpdN" class="num"></span></div></div>
         </div>
         <div class="sgrp mlist one">
-          <div><span class="mk"><kbd>Drag one finger</kbd></span><span id="touchHelp">A joystick appears where you touch: drag that way to move your cursor and collect</span></div>
+          <div><span class="mk"><kbd>Drag one finger</kbd></span><span id="touchHelp">A joystick appears where you touch: push it to move your cursor near the middle; at the edge of that area the galaxy moves instead</span></div>
           <div><span class="mk"><kbd>Two fingers</kbd></span><span>Move the camera; pinch to zoom</span></div>
           <div><span class="mk"><kbd>On the minimap</kbd></span><span>Pinch or use the slider beside it to zoom it, drag it with one finger, tap to jump there</span></div>
           <div><span class="mk"><kbd>Tap</kbd></span><span>Click</span></div>
@@ -1952,7 +1999,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.02', GAME_BUILD = '0c921771c8';
+const GAME_VERSION = '2026.12.02.7', GAME_BUILD = '44f63fc9e4';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -3453,7 +3500,9 @@ try { Object.assign(pref, JSON.parse(localStorage.getItem('obs-settings') || '{}
 pref.ui = Math.min(200, Math.max(60, +pref.ui || (window.steam && window.steam.deck ? 130 : 100)));   // (on a Steam Deck's small screen the interface starts bigger)
 if (window.steam && window.steam.deck) document.body.classList.add('deck');
 pref.bright = Math.min(400, Math.max(50, +pref.bright || 100)); pref.hdr = !!pref.hdr; pref.swapMouse = !!pref.swapMouse;
-pref.touch = pref.touchPicked && pref.touch === 'joy' ? 'joy' : 'drag';   // one finger on a touch screen: 'drag' (the default) the cursor stays in the middle and the finger moves the galaxy, 'joy' a joystick moves the cursor (only once picked in Settings: touchPicked)   // swapMouse: the mouse buttons swapped, see mBtn
+// speeds, in % of the full speed (Settings): pref.keySpd the camera keys, pref.joySpd the touch joystick
+for (const k of ['keySpd', 'joySpd']) pref[k] = Math.min(100, Math.max(10, Math.round(+pref[k]) || 100));
+pref.touch = pref.touchPicked && pref.touch === 'joy' ? 'joy' : 'drag';   // one finger on a touch screen: 'drag' (the default) the cursor stays in the middle and the finger moves the galaxy, 'joy' a joystick moves the cursor in a small box in the middle, the view at its edge (only once picked in Settings: touchPicked)   // swapMouse: the mouse buttons swapped, see mBtn
 // effects: pref.fxv = how strongly they show, 0 (off) to 100% (full); the old setting (fx: 0 off, 1 reduced, 2 full) carries over
 if (pref.fxv === undefined) pref.fxv = [0, 50, 100][+pref.fx] ?? 100;
 pref.fxv = Math.min(100, Math.max(0, Math.round(+pref.fxv) || 0)); delete pref.fx;
@@ -3831,9 +3880,10 @@ addEventListener('mouseup', e => {
     const ay = toWorldY(Math.min(selStart.y, my)), by = toWorldY(Math.max(selStart.y, my));
     for (const d of drones) d.sel = d.x >= ax && d.x <= bx && d.y >= ay && d.y <= by;
   } else if (overHangar(mx, my) && e.target === cv) openHangar();   // click on the Fleet Hangar: go inside
-  else {                  // click: send the selected probes there, then release them
+  else {                  // click: send the selected probes there, then release them (none selected: a space event there opens its lesson, see SL)
     const sel = drones.filter(d => d.sel);
     if (sel.length) { orderMove(sel, toWorldX(mx), toWorldY(my)); for (const d of sel) d.sel = false; }
+    else if (e.target === cv) { const a = slHit(mx, my); if (a) slOpen(a); }
   }
   selStart = null; boxing = false;
 });
@@ -3845,35 +3895,48 @@ cv.addEventListener('wheel', e => {
   camX = wx - (mx - W / 2) / zoom; camY = wy - (my - H / 2) / zoom;
 }, { passive: false });
 // touch (a phone, a tablet, a Steam Deck's screen): one finger is a joystick. It appears where the finger lands, and
-// dragging away from that spot moves the cursor (the collecting circle) that way, faster the further out; past the ring's
-// edge the ring follows the finger, so turning back answers at once. Two fingers move the camera and pinch to zoom, both
+// dragging away from that spot moves the cursor (the collecting circle) that way, slowly near the middle and faster the
+// further out. The cursor moves freely in a small box in the middle of the screen (JOY_BOX); pushed against its edge, the
+// view moves with it instead. The ring stays where the finger landed for as long as it is held; past its edge is full speed
+// (the knob stays on the rim). Two fingers move the camera and pinch to zoom, both
 // at once. A quick tap clicks where it lands (the hangar, sending selected helpers there); the cursor stays where it is.
 // Or, chosen in Settings ("Drag the galaxy"): the cursor stays in the middle of the screen and one finger moves the galaxy
 // under it, the way a map is dragged; no joystick.
 const touchDrag = () => pref.touch === 'drag';
 let pan = null;   // drag the galaxy: { id, x, y } the finger moving it, where it was last
-const JOY_R = 56;   // the ring's radius, in CSS pixels (about the same size under a finger on any screen)
+const JOY_R = 56, JOY_DZ = 12;   // the ring's radius and the dead zone in its middle, in CSS pixels (about the same size under a finger on any screen)
+const JOY_BOX = 0.12;   // the joystick: the cursor moves freely this far from the middle of the screen (times its short side), then the view moves
 const touches = new Map(); let pinch = null, joy = null, tap = null;
 const joyOn = () => started && !$('hangarBox').classList.contains('show');
 function joyShow() {
   $('joy').style.display = joy ? 'block' : 'none';
   if (!joy) return;
   $('joyBase').style.transform = `translate(${joy.bx.toFixed(1)}px, ${joy.by.toFixed(1)}px)`;
-  $('joyKnob').style.transform = `translate(${joy.x.toFixed(1)}px, ${joy.y.toFixed(1)}px)`;
+  const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy), k = d > JOY_R ? JOY_R / d : 1;   // (the knob: under the finger, at most on the ring's rim)
+  $('joyKnob').style.transform = `translate(${(joy.bx + dx * k).toFixed(1)}px, ${(joy.by + dy * k).toFixed(1)}px)`;
 }
-function joyTick(dt) {   // every frame: the cursor moves the way the knob is pushed
-  if (touchDrag() && (document.body.classList.contains('touchy') || document.body.classList.contains('tapbig')) && joyOn()) { mx = W / 2; my = H / 2; inside = true; }   // drag the galaxy: the cursor in the middle
+function joyTick(dt) {   // every frame: the cursor moves the way the knob is pushed (at the edge of its box: the view)
+  const bx = JOY_BOX * Math.min(W, H);
+  if (!pad.on && (document.body.classList.contains('touchy') || document.body.classList.contains('tapbig')) && joyOn()) {   // on a touch screen the cursor stays in the middle (the joystick: in the box there)
+    if (touchDrag() || !inside) { mx = W / 2; my = H / 2; }
+    else { mx = Math.min(W / 2 + bx, Math.max(W / 2 - bx, mx)); my = Math.min(H / 2 + bx, Math.max(H / 2 - bx, my)); }
+    inside = true;
+  }
   if (!joy) return;
   if (!joyOn()) { joy = null; joyShow(); return; }
-  const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy), DZ = 6;
+  const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy), DZ = JOY_DZ;
   if (d <= DZ) return;
-  const m = Math.min(1, (d - DZ) / (JOY_R - DZ)), sp = 1.05 * Math.min(W, H) * Math.pow(m, 1.6) * dt / d;   // (full: across the screen's short side in about a second)
-  mx = Math.min(W, Math.max(0, mx + dx * sp)); my = Math.min(H, Math.max(0, my + dy * sp)); inside = true;
+  // speed: a gentle curve (slow for small pushes, fine aiming), full push = the screen's short side in about a second
+  const m = Math.min(1, (d - DZ) / (JOY_R - DZ)), sp = 1.05 * Math.min(W, H) * Math.pow(m, 2.6) * (pref.joySpd / 100) * dt / d;
+  const nx = mx + dx * sp, ny = my + dy * sp, cx = Math.min(W / 2 + bx, Math.max(W / 2 - bx, nx)), cy = Math.min(H / 2 + bx, Math.max(H / 2 - bx, ny));
+  mx = cx; my = cy; inside = true;   // the cursor, inside the box; what goes past its edge moves the view
+  if (nx !== cx || ny !== cy) { camX = Math.min(WORLD, Math.max(0, camX + (nx - cx) / zoom)); camY = Math.min(WORLD, Math.max(0, camY + (ny - cy) / zoom)); }
 }
 function touchTap(x, y) {   // the same as a left click there
   if (overHangar(x, y)) { openHangar(); return; }
   const sel = drones.filter(d => d.sel);
   if (sel.length) { orderMove(sel, toWorldX(x), toWorldY(y)); for (const d of sel) d.sel = false; }
+  else { const a = slHit(x, y); if (a) slOpen(a); }   // (a space event: its lesson)
 }
 cv.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
@@ -3903,9 +3966,7 @@ cv.addEventListener('pointermove', e => {
       pan.x = e.clientX; pan.y = e.clientY;
     }
     if (joy && joy.id === e.pointerId) {
-      joy.x = e.clientX; joy.y = e.clientY;
-      const dx = joy.x - joy.bx, dy = joy.y - joy.by, d = Math.hypot(dx, dy);
-      if (d > JOY_R) { joy.bx = joy.x - dx / d * JOY_R; joy.by = joy.y - dy / d * JOY_R; }
+      joy.x = e.clientX; joy.y = e.clientY;   // (the ring stays put)
       joyShow();
     }
     return;
@@ -5446,6 +5507,81 @@ const achSave = () => { achDirty = false; try { localStorage.setItem(ACH_KEY, JS
 const achCount = (k, n = 1) => { ach.c[k] = (ach.c[k] || 0) + n; achDirty = true; };
 const FX_IDS = ['crit', 'echo', 'chain', 'shot', 'battery', 'meteor', 'rush', 'vortex', 'bigbang'];
 const prog = (v, goal) => [Math.min(v, goal), goal];
+// Space lessons: clicking a space event in the background (SB_EV: a pulsar, a black hole, ...) teaches you about it. The
+// first click shows what it is; the next click asks a question about that. A wrong answer brings the info back the next
+// time (then the same question); a right one means the next click asks the next question. Three questions each.
+// An event can be clicked once: it stays while its box is open, then fades away (the next one of its kind comes later).
+// Kept with the achievements, on this computer, across all galaxies: ach.c.sl = { event id: [questions answered right,
+// the next click asks (1) or shows the info (0), the last answer was wrong (1)] }.
+const SL = {
+  pulsar: { name: 'Pulsar', facts: [
+      'A pulsar is a <b>neutron star</b>: the tiny, super-dense core left behind when a giant star explodes. It is only about 20 km across, but heavier than the Sun.',
+      'It spins very fast and sends out two beams from its magnetic poles. We see a flash each time a beam <b>sweeps past Earth, like a lighthouse</b>.',
+      'The fastest pulsar we know of spins <b>716 times every second</b>.',
+      '<b>Jocelyn Bell Burnell</b> found the first pulsar in 1967. Its ticks were so regular that it was jokingly named LGM-1, for “little green men”.'],
+    qs: [
+      { q: 'What is a pulsar?', a: 'A spinning neutron star', w: ['A young planet', 'A comet with a long tail', 'A cloud of glowing gas'] },
+      { q: 'Why does a pulsar seem to flash?', a: 'Its beams sweep past Earth like a lighthouse', w: ['It switches on and off', 'Planets keep passing in front of it', 'It explodes again and again'] },
+      { q: 'Who found the first pulsar, in 1967?', a: 'Jocelyn Bell Burnell', w: ['Edwin Hubble', 'Galileo Galilei', 'Isaac Newton'] }] },
+  supernova: { name: 'Supernova', facts: [
+      'A supernova is a <b>star exploding</b>. A giant star runs out of fuel and its core collapses, or a white dwarf pulls in too much gas from a neighbour.',
+      'For a few weeks, one exploding star can shine brighter than <b>its whole galaxy</b> of billions of stars.',
+      'The blast spreads oxygen, calcium and iron into space. The <b>iron in your blood was made in stars</b> and spread by explosions like this.',
+      'In 1054, astronomers in China saw a new star bright enough to see in daylight for 23 days. What is left of it today is the <b>Crab Nebula</b>.'],
+    qs: [
+      { q: 'For a few weeks, a supernova can outshine…', a: 'Its whole galaxy', w: ['Just one planet', 'A small comet', 'Nothing: it is very dim'] },
+      { q: 'What is left today of the star that exploded in 1054?', a: 'The Crab Nebula', w: ['The Orion Nebula', 'The Andromeda Galaxy', 'The rings of Saturn'] },
+      { q: 'Where did the iron in your blood come from?', a: 'It was made in stars and spread by explosions', w: ['It formed in the oceans', 'Comets made it out of ice', 'Lightning made it'] }] },
+  blackhole: { name: 'Black hole', facts: [
+      'A black hole is a place where gravity is so strong that nothing, not even light, gets out once it crosses the edge. That edge is the <b>event horizon</b>.',
+      'Its gravity <b>bends the light</b> of the stars behind it, like a lens. That is why the sky looks warped around it.',
+      'Gas falling in swirls into a flat disk and gets so hot that it glows.',
+      'In the middle of our own galaxy sits a giant black hole, <b>Sagittarius A*</b>, about 4 million times as heavy as the Sun. The first photo of a black hole was shown in 2019.'],
+    qs: [
+      { q: 'What is the edge of a black hole called?', a: 'The event horizon', w: ['The corona', 'The asteroid belt', 'The equator'] },
+      { q: 'Why does the sky look warped around a black hole?', a: 'Its gravity bends the light behind it', w: ['It is covered in mirrors', 'It spins the stars around it', 'Dust gets in the way'] },
+      { q: 'What sits in the middle of our own galaxy?', a: 'A black hole 4 million times as heavy as the Sun', w: ['Our Sun', 'A huge empty bubble', 'The biggest planet there is'] }] },
+  quasar: { name: 'Quasar', facts: [
+      'A quasar is the blazing centre of a far-away galaxy. A <b>huge black hole there is swallowing gas</b>, and the gas glows as it falls in.',
+      'One quasar can shine hundreds or even thousands of times brighter than all the stars of our Milky Way together.',
+      '<b>Jets</b> of particles shoot out of it at <b>almost the speed of light</b>.',
+      'Quasars are <b>billions of light-years away</b>. The light from most of them set off before the Earth even existed.'],
+    qs: [
+      { q: 'What makes a quasar shine?', a: 'A huge black hole swallowing gas', w: ['One very large star', 'A crowd of planets', 'Sunlight bouncing off it'] },
+      { q: 'How far away are quasars?', a: 'Billions of light-years', w: ['Inside our solar system', 'About as far as the Moon', 'A few light-years'] },
+      { q: 'What shoots out of a quasar?', a: 'Jets moving at almost the speed of light', w: ['Comets', 'Slow clouds of dust', 'Sound waves'] }] },
+  grb: { name: 'Gamma-ray burst', facts: [
+      'A gamma-ray burst is the <b>brightest kind of explosion</b> we know of. It lasts from a split second to a few minutes.',
+      'In those seconds it can give off <b>more energy than the Sun will in its whole life</b> of 10 billion years.',
+      'Long bursts come from very heavy stars collapsing. Short ones come from <b>two neutron stars crashing together</b>.',
+      'They were found by accident in 1967, by <b>satellites watching for secret nuclear bomb tests</b>.'],
+    qs: [
+      { q: 'How were gamma-ray bursts first found?', a: 'By satellites watching for nuclear bomb tests', w: ['By the Hubble Space Telescope', 'By astronauts on the Moon', 'By a radio telescope listening for aliens'] },
+      { q: 'How much energy can one burst give off in a few seconds?', a: 'More than the Sun in its whole life', w: ['As much as a light bulb', 'As much as a thunderstorm', 'As much as the Moon reflects in a night'] },
+      { q: 'What makes a short gamma-ray burst?', a: 'Two neutron stars crashing together', w: ['A comet hitting a planet', 'A flare on our Sun', 'Two galaxies passing by'] }] },
+  merger: { name: 'Neutron star merger', facts: [
+      'Two neutron stars can circle each other. As they do, they send out <b>gravitational waves: ripples in space itself</b>.',
+      'The waves carry energy away, so the stars spiral closer and faster until they crash. The blast is called a <b>kilonova</b>.',
+      'A kilonova makes heavy metals like <b>gold</b> and platinum. Much of the gold on Earth was probably made this way.',
+      'In <b>2017</b>, the LIGO and Virgo detectors felt the waves from one merger, and telescopes then saw its flash. It was the first time both were seen from the same event.'],
+    qs: [
+      { q: 'What do two neutron stars send out as they spiral together?', a: 'Gravitational waves, ripples in space', w: ['Sound waves', 'Solar wind', 'Clouds of steam'] },
+      { q: 'Which of these does a kilonova make?', a: 'Gold', w: ['Aluminium', 'Plastic', 'Salt'] },
+      { q: 'When were the waves and the flash of a merger first seen together?', a: '2017', w: ['1915', '1969', '1987'] }] },
+  planetary: { name: 'Planetary nebula', facts: [
+      'A planetary nebula has <b>nothing to do with planets</b>. Early astronomers named it that because it <b>looked like a round planet in their small telescopes</b>.',
+      'It forms when a Sun-like star gets old and gently puffs its outer layers away into space.',
+      'The small, hot core left in the middle is a <b>white dwarf</b>. Its light makes the gas glow in rings or butterfly shapes.',
+      'It lasts only about 10,000 to 20,000 years, a blink in space time. Our Sun will make one in <b>about 5 billion years</b>.'],
+    qs: [
+      { q: 'Why is it called a planetary nebula?', a: 'It looked like a planet in old telescopes', w: ['Planets are born inside it', 'It is made of broken planets', 'It circles around a planet'] },
+      { q: 'What is left in the middle of a planetary nebula?', a: 'A white dwarf', w: ['A black hole', 'A gas giant planet', 'A pulsar'] },
+      { q: 'Will our Sun make a planetary nebula one day?', a: 'Yes, in about 5 billion years', w: ['No, it will explode as a supernova', 'It already did, long ago', 'Yes, next century'] }] },
+};
+const SL_N = Object.values(SL).reduce((s, l) => s + l.qs.length, 0);
+const slSt = id => { if (!ach.c.sl || typeof ach.c.sl !== 'object') ach.c.sl = {}; const v = ach.c.sl[id]; return Array.isArray(v) && v.length === 3 ? v : (ach.c.sl[id] = [0, 0, 0]); };
+const slRight = () => Object.keys(SL).reduce((s, id) => s + Math.min(SL[id].qs.length, slSt(id)[0]), 0);
+const slNext = id => slSt(id)[0] >= SL[id].qs.length ? 'done' : slSt(id)[1] ? 'ask' : 'info';   // what the next click on that event gives
 // p: progress [have, need] (earned when have reaches need); ok: earned when true; neither: given by an event (achGive)
 // life: counts over all galaxies (its progress shows on the menu too)
 const ACH = [
@@ -5503,6 +5639,12 @@ const ACH = [
   { cat: 'Effects', id: 'rush', name: 'Rush Hour', desc: 'Set off 100 Stardust Rushes', life: true, p: () => prog(ach.c.rush || 0, 100) },
   { cat: 'Effects', id: 'vortex', name: 'Into the Void', desc: 'Open 100 Singularities', life: true, p: () => prog(ach.c.vortex || 0, 100) },
   { cat: 'Effects', id: 'bang', name: 'Kaboom', desc: 'Set off a Big Bang', life: true, p: () => prog(ach.c.bang || 0, 1) },
+  // (click the space events in the background: see SL)
+  { cat: 'Space lessons', id: 'sl1', name: 'First Answer', desc: 'Answer a question about a space event right', life: true, p: () => prog(slRight(), 1) },
+  { cat: 'Space lessons', id: 'sl5', name: 'Star Student', desc: 'Answer 5 questions about space events right', life: true, p: () => prog(slRight(), 5) },
+  { cat: 'Space lessons', id: 'sl10', name: 'Sky Scholar', desc: 'Answer 10 questions about space events right', life: true, p: () => prog(slRight(), 10) },
+  { cat: 'Space lessons', id: 'sl15', name: 'Astronomer', desc: 'Answer 15 questions about space events right', life: true, p: () => prog(slRight(), 15) },
+  { cat: 'Space lessons', id: 'slAll', name: 'Master of the Cosmos', desc: 'Answer every question about space events right', life: true, p: () => prog(slRight(), SL_N) },
 ];
 // the demo: only these can be earned in it (the others need more than two sectors, or a finished galaxy); the rest show as
 // "In the full game" and are never given. (The Steam demo's achievement list for Steamworks is made from this set too.)
@@ -5566,7 +5708,7 @@ function achRender() {
   $('achSum').textContent = DEMO ? n + ' of ' + nIn + ' earned in the demo. The other ' + (ACH.length - nIn) + ' are in the full game.' : n + ' of ' + ACH.length + ' earned. They are kept on this computer and count across all your galaxies.';
   let html = '', cat = '';
   for (const a of ACH) {
-    if (a.cat !== cat) { cat = a.cat; html += `<h3>${cat}</h3>`; }
+    if (a.cat !== cat) { cat = a.cat; html += `<h3>${cat}${cat === 'Space lessons' ? ' · ' + slRight() + ' of ' + SL_N + ' questions answered right' : ''}</h3>`; }
     const got = ach.got[a.id], full = !achIn(a), p = !got && !full && a.p && (a.life || started) ? a.p() : null;
     const sub = full ? 'In the full game' : got ? 'Earned ' + new Date(got).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
       : p && p[1] > 1 ? fmt(Math.floor(p[0])) + (a.unit || '') + ' / ' + fmt(p[1]) + (a.unit || '') : '';
@@ -7094,6 +7236,7 @@ function setupTitle() {
 // ---- the loading screen, while a world (or a friend's galaxy) is being built and loaded: the world's name, a progress
 // bar with what is happening, and a tip that changes every few seconds (it fades over; nothing blinks)
 const LOAD_TIPS = [
+  ['Click a <b>space event</b> in the background, like a pulsar or a black hole, to learn about it. Then answer questions about it for achievements.'],
   ['Every sector you clear leaves a <b>Stellar Cache</b> with a random, permanent reward.'],
   ['<b>Fortune Finder</b> makes the rarer Stellar Cache rewards turn up more often.'],
   ['<b>[[rdrag]]</b> or <b>[[move]]</b> moves the camera; <b>scroll</b> to zoom.', '', 0, 'The <b>right stick</b> moves the camera; the <b>triggers</b> zoom.'],
@@ -8104,7 +8247,8 @@ function sbLens(c, a, x, y, k) {   // a black hole bends the light behind it: ea
     c.translate(x, y); c.scale(1 / s, 1 / s); c.translate(-x, -y); c.drawImage(SB.deep, (x - h) * q, (y - h) * q, h * 2 * q, h * 2 * q, x - h, y - h, h * 2, h * 2); c.restore();
   }
 }
-function sbLabel(c, x, y, off, text, a) {
+function sbLabel(c, x, y, off, text, a, act) {   // (act: the event; its tag also shows what clicking it gives, see SL)
+  if (act) act.tag = null;
   if (!pref.spaceNames || a < 0.05) return;
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, a) * 0.85;
   const lx = x + off * 0.75, ly = y - off * 0.75;
@@ -8112,6 +8256,11 @@ function sbLabel(c, x, y, off, text, a) {
   c.font = '600 12px "Segoe UI", system-ui, sans-serif'; c.lineJoin = 'round';
   c.strokeStyle = 'rgba(0,0,0,0.85)'; c.lineWidth = 3.5; c.strokeText(text, lx + 11, ly + 4);
   c.fillStyle = '#c9d4e4'; c.fillText(text, lx + 11, ly + 4);
+  if (!act || !SL[act.id] || act.used) return;   // (clicked already: no mark, it can't be clicked again)
+  const tw = c.measureText(text).width, bx = lx + 11 + tw + 12, k = slNext(act.id), col = k === 'done' ? '#7ddc9a' : k === 'ask' ? '#ffd447' : '#5aa8ff';
+  c.beginPath(); c.arc(bx, ly, 7.5, 0, SB_TAU); c.fillStyle = 'rgba(8,12,22,0.9)'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = col; c.stroke();
+  c.fillStyle = col; c.font = '700 10px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(k === 'done' ? '✓' : k === 'ask' ? '?' : 'i', bx, ly + 3.5); c.textAlign = 'left';
+  if (a > 0.25) act.tag = [x + off * 0.4 - 4, ly - 11, bx + 10, ly + 11];
 }
 function sbDeep(c, str) {   // the fixed far sky: black, the nebulae, the distant galaxies, the pulsing stars
   c.setTransform(SB.q, 0, 0, SB.q, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
@@ -8140,6 +8289,68 @@ function sbDeep(c, str) {   // the fixed far sky: black, the nebulae, the distan
   }
   c.globalAlpha = 1;
 }
+// ---- space lessons (SL, with the achievements): clicking a space event opens its info, or a question about it
+function slHit(x, y) {   // the event at that point on screen (on it, or on its name tag), if any
+  if (!SB.on) return null;
+  let best = null, bd = 1e9;
+  for (const a of SB.acts) {
+    if (!SL[a.id] || a.used || sbFade(a) < 0.25) continue;
+    const sx = a.wx - SB.ox * SB_PA, sy = a.wy - SB.oy * SB_PA, d = Math.hypot(x - sx, y - sy), r = Math.max(34, Math.min(120, a.ty.lab(a) * 1.05));
+    const t = a.tag, onTag = t && x >= t[0] && x <= t[2] && y >= t[1] && y <= t[3];
+    if ((d < r || onTag) && d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+const slShown = () => $('slBox').classList.contains('show');
+const slHovOk = () => inside && !slShown() && !boxing && !dragging && !drones.some(d => d.sel);   // (helpers selected: a click sends them instead)
+function slPips(n, of) { $('slPips').innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'ok' : ''}"></i>`).join(''); }
+function slOpen(a) {
+  const id = a.id, L = SL[id], s = slSt(id), k = slNext(id), nm = L.name.toLowerCase();
+  a.used = true; slAct = a; a.dur = Math.max(a.dur, a.age + 600);   // (clicked: it stays in the sky while you read, and fades once the box is closed)
+  $('slBox').className = 'show ' + k; $('slName').textContent = L.name; slPips(s[0], L.qs.length);
+  const note = $('slNote'), btn = $('slClose'); btn.classList.remove('go');
+  if (k === 'ask') {
+    const Q = L.qs[s[0]], opts = [Q.a, ...Q.w];
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    $('slKick').textContent = 'Question ' + (s[0] + 1) + ' of ' + L.qs.length;
+    $('slBody').innerHTML = '<p class="slQ"></p><div class="slOpts"></div>';
+    $('slBody').querySelector('.slQ').textContent = Q.q;
+    for (const o of opts) { const b = document.createElement('button'); b.textContent = o; b.onclick = () => slAnswer(id, b, o === Q.a); $('slBody').querySelector('.slOpts').appendChild(b); }
+    note.className = ''; note.textContent = 'Pick an answer.'; btn.textContent = 'Close';
+  } else {
+    $('slKick').textContent = k === 'done' ? 'Studied' : 'New in the sky';
+    $('slBody').innerHTML = '<ul>' + L.facts.map(f => '<li>' + f + '</li>').join('') + '</ul>';
+    note.className = 'next'; btn.textContent = 'Got it'; btn.classList.add('go');
+    note.textContent = k === 'done' ? 'You’ve answered all ' + L.qs.length + ' questions about the ' + nm + '.'
+      : s[2] ? 'Read it again: the next time you click a ' + nm + ', you’ll get that question again.'
+      : 'The next time you click a ' + nm + ', you’ll get a question about this.';
+    if (k === 'info') { s[1] = 1; s[2] = 0; achSave(); }
+  }
+  sfx('order');
+  setTimeout(() => { const f = $('slBody').querySelector('button') || btn; try { f.focus({ preventScroll: true }); } catch (e) {} }, 30);
+}
+function slAnswer(id, btn, ok) {
+  const s = slSt(id), L = SL[id], nm = L.name.toLowerCase(), note = $('slNote');
+  for (const b of $('slBody').querySelectorAll('button')) b.disabled = true;
+  if (ok) {
+    btn.classList.add('right'); s[0]++; s[2] = 0; note.className = 'good'; sfx('reveal');
+    note.textContent = s[0] >= L.qs.length ? 'Correct! That was the last ' + nm + ' question.' : 'Correct! The next ' + nm + ' you click asks a new question.';
+  } else {
+    btn.classList.add('wrong'); s[1] = 0; s[2] = 1; note.className = 'bad';
+    note.textContent = 'Not quite. The next ' + nm + ' you click shows its info again, then asks this question again.';
+  }
+  slPips(s[0], L.qs.length); $('slClose').classList.add('go');
+  achSave(); achCheck();
+}
+let slAct = null;   // the event whose box is open
+function slClose() {
+  $('slBox').classList.remove('show');
+  const a = slAct; slAct = null;
+  if (a) a.dur = Math.min(a.dur, a.age + a.ty.fout * 0.5);   // (used: it fades away)
+}
+$('slClose').onclick = slClose;
+$('slBox').addEventListener('mousedown', e => { if (e.target === $('slBox')) slClose(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && slShown()) { slClose(); e.stopImmediatePropagation(); } }, true);
 // each frame of play, before the galaxy is drawn: move, run and draw the background (onto SB.cv)
 function sbFrame(dt) {
   SB.on = started && pref.space !== 'off';
@@ -8181,7 +8392,11 @@ function sbFrame(dt) {
     c.strokeStyle = sbRgba([170, 190, 255], 0.05 * str); c.lineWidth = 16; c.beginPath(); c.arc(x, y, r, 0, SB_TAU); c.stroke();
     c.strokeStyle = sbRgba([190, 205, 255], 0.14 * str); c.lineWidth = 1.5; c.stroke();
   }
-  for (const a of SB.acts) sbLabel(c, a.wx - SB.ox * SB_PA, a.wy - SB.oy * SB_PA, a.ty.lab(a), a.label, sbFade(a) * (a.id === 'grb' ? sbClamp(a.age / 0.3) : 1));
+  for (const a of SB.acts) sbLabel(c, a.wx - SB.ox * SB_PA, a.wy - SB.oy * SB_PA, a.ty.lab(a), a.label, sbFade(a) * (a.id === 'grb' ? sbClamp(a.age / 0.3) : 1), a);
+  const hv = slHovOk() ? slHit(mx, my) : null;   // pointing at an event you can click: a faint dashed ring around it
+  if (hv) { const r = Math.max(34, Math.min(120, hv.ty.lab(hv) * 1.05));
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.6; c.setLineDash([5, 6]); c.lineDashOffset = -SB.t * 12; c.strokeStyle = '#b9cbea'; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(hv.wx - SB.ox * SB_PA, hv.wy - SB.oy * SB_PA, r, 0, SB_TAU); c.stroke(); c.setLineDash([]); }
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
   SB.dirty = true;
 }
@@ -9278,7 +9493,7 @@ function frame(now) {
   if ($('hangarBox').classList.contains('show')) renderHangar();
 
   // camera
-  const sp = 900 / zoom * fdt * (held('fast') ? 6 : 1);
+  const sp = 900 * (pref.keySpd / 100) / zoom * fdt * (held('fast') ? 6 : 1);   // (Settings > Controls: Camera speed)
   if (held('left')) camX -= sp;
   if (held('right')) camX += sp;
   if (held('up')) camY -= sp;
@@ -10295,7 +10510,9 @@ function refreshSettings() {
   $('setSpaceDrift').disabled = pref.space === 'off';
   $('setSpaceEv').disabled = pref.space === 'off'; $('setSpaceNames').disabled = pref.space === 'off' || !pref.spaceEv;
   for (const b of $('touchMode').children) b.classList.toggle('on', b.dataset.tm === pref.touch);
-  $('touchHelp').textContent = touchDrag() ? 'Moves the galaxy under your cursor, which stays in the middle of the screen' : 'A joystick appears where you touch: drag that way to move your cursor and collect';
+  $('setKeySpd').value = pref.keySpd; $('setKeySpdN').textContent = pref.keySpd + '%';
+  $('setJoySpd').value = pref.joySpd; $('setJoySpdN').textContent = pref.joySpd + '%'; $('setJoySpd').disabled = touchDrag();
+  $('touchHelp').textContent = touchDrag() ? 'Moves the galaxy under your cursor, which stays in the middle of the screen' : 'A joystick appears where you touch: push it to move your cursor near the middle; at the edge of that area the galaxy moves instead';
   $('setCrt').disabled = $('setChroma').disabled = hdrOn || post.failed;
   $('setRetroNote').textContent = hdrOn ? 'The CRT effect and chromatic aberration don’t work with HDR output (scanlines do).'
     : post.failed ? 'This computer can’t show the CRT effect or chromatic aberration (scanlines work).'
@@ -10401,6 +10618,8 @@ $('spaceRow').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) 
 $('setSpaceDrift').onclick = () => { pref.spaceDrift = !pref.spaceDrift; savePref(); refreshSettings(); };
 $('setSpaceEv').onclick = () => { pref.spaceEv = !pref.spaceEv; savePref(); refreshSettings(); };
 $('setSpaceNames').onclick = () => { pref.spaceNames = !pref.spaceNames; savePref(); refreshSettings(); };
+$('setKeySpd').oninput = e => { pref.keySpd = +e.target.value; savePref(); refreshSettings(); };
+$('setJoySpd').oninput = e => { pref.joySpd = +e.target.value; savePref(); refreshSettings(); };
 $('setFx').oninput = e => { pref.fxv = +e.target.value; savePref(); refreshSettings(); };   // 0 = off … 100% = full
 for (const [id, k] of [['setCrt', 'crt'], ['setScan', 'scan'], ['setChroma', 'chroma']]) $(id).onclick = () => { pref[k] = !pref[k]; if (k === 'crt') pref.crtSet = true; savePref(); screenFx(); refreshSettings(); };
 // ---- the Esc menu: resume, team, co-op, settings, and save & exit (or disconnect, for a guest)
