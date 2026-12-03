@@ -2009,7 +2009,7 @@ const fullDisc = () => mode === 'linear' || mode === 'infinite';   // discoverie
 // No leaderboard, cloud backup or imports, and co-op only with other demo players. Clearing both sectors ends the demo.
 const DEMO = true, DEMO_SEC = 2;
 // the game's version: the date of the build it changed in (set by tools/stamp-version.js, with a fingerprint of this file)
-const GAME_VERSION = '2026.12.02.10', GAME_BUILD = '5d2ba49c34';
+const GAME_VERSION = '2026.12.03', GAME_BUILD = 'd24f67fa4d';
 const demoCap = () => DEMO && nUnlocked >= DEMO_SEC;   // no more sectors in the demo
 // ---- Infinite galaxies: what carries over from one galaxy to the next (kept in the world's save, with the host in co-op).
 // n: which galaxy this is; gp: Galaxy Points not spent yet; earned: all ever earned; sk: skills learned; time: play time of
@@ -7609,254 +7609,426 @@ function drawProbe(x, y, ang, sc, idle, kind) {
 const tierOf = v => v <= 0 ? 0 : v < 0.34 ? 1 : v < 0.67 ? 2 : v < 1 ? 3 : 4;   // besides growing, parts get added at a third, two thirds and max
 function lgrad(g, x0, y0, x1, y1, ...st) { const gr = g.createLinearGradient(x0, y0, x1, y1); for (let k = 0; k < st.length; k += 2) gr.addColorStop(st[k], st[k + 1]); return gr; }
 function poly(g, ...p) { g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.closePath(); }
-const metal = (g, y0, y1) => lgrad(g, 0, y0, 0, y1, 0, '#f1f4fa', 0.45, '#c6cedb', 1, '#727c8c');   // hull plating lit from above
-function lamp(g, x, y, r, rgb) {   // a small light with a soft halo
-  const gr = g.createRadialGradient(x, y, 0, x, y, r * 2.6); gr.addColorStop(0, `rgba(${rgb},.5)`); gr.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 2.6, 0, 6.2832); g.fill();
-  g.fillStyle = `rgb(${rgb})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.3, r * 0.4, 0, 6.2832); g.fill();
+// ---- how the helpers and the Fleet Hangar look: shaded metal lit along its spine (from the viewer, so it still looks
+// right as a helper turns), panel seams, gold foil, dark solar cells, tinted glass and small glowing lights; no outlines.
+// A helper is about 24 units across, nose toward +x; light is its status light colour as "r,g,b". Its parts grow with
+// its upgrades (see calcLook) and new parts appear at a third, two thirds and fully upgraded (tierOf).
+const ART = (() => {
+const TAU = Math.PI * 2, min1 = v => Math.min(1, v);
+const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const lg = (g, x0, y0, x1, y1, ...st) => { const r = g.createLinearGradient(x0, y0, x1, y1); for (let k = 0; k < st.length; k += 2) r.addColorStop(st[k], st[k + 1]); return r; };
+const rgr = (g, x, y, r0, r1, ...st) => { const r = g.createRadialGradient(x, y, r0, x, y, r1); for (let k = 0; k < st.length; k += 2) r.addColorStop(st[k], st[k + 1]); return r; };
+const P = (g, ...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.closePath(); };
+const mix = (c, k) => { const t = k > 0 ? 255 : 0, a = Math.abs(k); return 'rgb(' + c.map(v => Math.round(v + (t - v) * a)).join(',') + ')'; };
+// metal lit along its spine (from the viewer, so it still looks right when the helper turns): dark edges, bright middle
+const lit = (g, c, y0, y1) => lg(g, 0, y0, 0, y1, 0, mix(c, -0.7), 0.2, mix(c, -0.3), 0.42, mix(c, 0.16), 0.55, mix(c, 0.06), 0.8, mix(c, -0.38), 1, mix(c, -0.75));
+const litX = (g, c, x0, x1) => lg(g, x0, 0, x1, 0, 0, mix(c, -0.7), 0.2, mix(c, -0.3), 0.42, mix(c, 0.16), 0.55, mix(c, 0.06), 0.8, mix(c, -0.38), 1, mix(c, -0.75));
+// a part: a soft dark edge outside (it sits apart from the stars), the fill, details clipped inside, a faint lit rim
+function part(g, path, fill, inside, rimA = 0.4) {
+  path(); g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 0.45; g.stroke();
+  g.fillStyle = fill; g.fill();
+  g.save(); path(); g.clip();
+  if (inside) inside();
+  path(); g.strokeStyle = `rgba(225,235,250,${rimA})`; g.lineWidth = 0.32; g.stroke();
+  g.restore();
 }
-function navLights(g, x, y) { lamp(g, x, -y, 0.45, '255,80,80'); lamp(g, x, y, 0.45, '90,255,140'); }   // red on the left, green on the right
-function nozzle(g, x, y, w) {   // engine bell, opening backwards
-  g.fillStyle = lgrad(g, x, 0, x - 2, 0, 0, '#6b7486', 1, '#2a2f3a'); poly(g, x, y - w * 0.65, x - 2, y - w, x - 2, y + w, x, y + w * 0.65); g.fill();
-  g.strokeStyle = '#aeb8c9'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(x - 2, y - w); g.lineTo(x - 2, y + w); g.stroke();
+function seams(g, rnd, x0, y0, x1, y1, n, w = 0.13) {
+  for (let k = 0; k < n; k++) {
+    const v = rnd() < 0.5, p = v ? x0 + (x1 - x0) * (0.12 + 0.76 * rnd()) : y0 + (y1 - y0) * (0.12 + 0.76 * rnd());
+    for (const [c, o] of [['rgba(0,0,0,.5)', 0], ['rgba(255,255,255,.09)', w]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+      if (v) { g.moveTo(p + o, y0); g.lineTo(p + o, y1); } else { g.moveTo(x0, p + o); g.lineTo(x1, p + o); }
+      g.stroke();
+    }
+  }
 }
-function exhaust(g, x, y, w, len) {   // flame pointing backwards (to -x) from (x, y): a blue glow around a white core
-  let gr = lgrad(g, x, 0, x - len, 0, 0, 'rgba(130,205,255,.7)', 0.6, 'rgba(80,140,255,.25)', 1, 'rgba(60,110,255,0)');
-  g.fillStyle = gr; g.beginPath(); g.moveTo(x, y - w); g.quadraticCurveTo(x - len * 0.3, y - w * 1.05, x - len, y); g.quadraticCurveTo(x - len * 0.3, y + w * 1.05, x, y + w); g.fill();
-  gr = lgrad(g, x, 0, x - len * 0.55, 0, 0, 'rgba(255,255,255,.95)', 1, 'rgba(210,240,255,0)');
-  g.fillStyle = gr; g.beginPath(); g.moveTo(x, y - w * 0.45); g.lineTo(x - len * 0.55, y); g.lineTo(x, y + w * 0.45); g.fill();
+function greebles(g, rnd, x0, y0, x1, y1, n, s) {
+  for (let k = 0; k < n; k++) {
+    const w = s * (0.3 + 0.7 * rnd()), h = s * (0.3 + 0.7 * rnd()), x = x0 + (x1 - x0 - w) * rnd(), y = y0 + (y1 - y0 - h) * rnd();
+    g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.28)'; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + h, w, s * 0.12);
+  }
 }
-// one helper, nose toward +x, about 24 units across; light is its status light colour as "r,g,b".
-// Its parts grow with its upgrades (see calcLook) and new parts appear at a third, two thirds and fully upgraded (tierOf).
-function drawShip(g, kind, light, ang) {
-  const L = look[kind], sp = Math.min(1, L[0]), sz = Math.min(1, L[1]), ex = Math.min(1, L[2]), ex2 = Math.min(1, L[3]);
-  const fl = 1.5 + 7 * sp + 4 * lookOD, od = lookOD, krgb = KIND_RGB[kind];   // exhaust length: engine upgrades and Overdrive
+// a small light with a bloom around it
+function glow(g, x, y, r, rgb, k = 1) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  g.fillStyle = rgr(g, x, y, 0, r * 4, 0, `rgba(${rgb},${0.5 * k})`, 0.22, `rgba(${rgb},${0.2 * k})`, 1, `rgba(${rgb},0)`);
+  g.beginPath(); g.arc(x, y, r * 4, 0, TAU); g.fill(); g.restore();
+  g.fillStyle = rgr(g, x, y, 0, r, 0, '#fff', 0.45, `rgb(${rgb})`, 1, `rgba(${rgb},.2)`);
+  g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+}
+function lamp(g, x, y, r, rgb) {   // the status light in a small dark housing
+  g.fillStyle = 'rgba(10,12,16,.85)'; g.beginPath(); g.arc(x, y, r * 1.25, 0, TAU); g.fill();
+  glow(g, x, y, r * 1.15, rgb, 1.6);
+}
+const navLights = (g, x, y) => { glow(g, x, -y, 0.32, '255,70,60', 0.9); glow(g, x, y, 0.32, '80,255,140', 0.9); };
+function plume(g, x, y, w, len) {   // the exhaust: a white-hot core in a blue glow
+  g.save(); g.globalCompositeOperation = 'lighter';
+  g.fillStyle = lg(g, x, 0, x - len, 0, 0, 'rgba(120,180,255,.6)', 0.5, 'rgba(70,110,255,.2)', 1, 'rgba(50,80,255,0)');
+  g.beginPath(); g.moveTo(x, y - w); g.quadraticCurveTo(x - len * 0.35, y - w * 1.1, x - len, y); g.quadraticCurveTo(x - len * 0.35, y + w * 1.1, x, y + w); g.fill();
+  g.fillStyle = lg(g, x, 0, x - len * 0.5, 0, 0, 'rgba(255,255,255,.95)', 0.4, 'rgba(200,230,255,.5)', 1, 'rgba(160,200,255,0)');
+  g.beginPath(); g.moveTo(x, y - w * 0.42); g.quadraticCurveTo(x - len * 0.2, y - w * 0.32, x - len * 0.5, y); g.quadraticCurveTo(x - len * 0.2, y + w * 0.32, x, y + w * 0.42); g.fill();
+  g.restore();
+}
+function bell(g, x, y, w) {   // an engine bell opening backwards, its throat glowing
+  part(g, () => P(g, x + 0.6, y - w * 0.55, x - 1.9, y - w, x - 1.9, y + w, x + 0.6, y + w * 0.55), lit(g, [92, 98, 108], y - w, y + w), () => {
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 0.3, y - w, 0.25, 2 * w);
+  }, 0.18);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  g.fillStyle = lg(g, x - 1.9, 0, x - 1.1, 0, 0, 'rgba(160,210,255,.75)', 1, 'rgba(160,210,255,0)'); g.fillRect(x - 1.9, y - w * 0.9, 0.8, w * 1.8);
+  g.restore();
+}
+function solar(g, rnd, x, y, w, h, frame, cell, tint) {   // a solar panel: dark cells in a fine grid with a soft sheen
+  part(g, () => { g.beginPath(); g.rect(x, y, w, h); }, tint[0], () => {
+    g.strokeStyle = tint[1]; g.lineWidth = 0.07; g.beginPath();
+    for (let xx = x + cell; xx < x + w - 0.05; xx += cell) { g.moveTo(xx, y); g.lineTo(xx, y + h); }
+    for (let yy = y + cell; yy < y + h - 0.05; yy += cell) { g.moveTo(x, yy); g.lineTo(x + w, yy); }
+    g.stroke();
+    for (let xx = x; xx < x + w; xx += cell) for (let yy = y; yy < y + h; yy += cell) if (rnd() < 0.18) { g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(xx, yy, cell, cell); }
+    g.fillStyle = lg(g, x, y, x + w, y + h, 0, tint[2], 0.45, 'rgba(0,0,0,0)', 0.75, tint[3], 1, 'rgba(0,0,0,0)'); g.fillRect(x, y, w, h);
+    g.strokeStyle = frame; g.lineWidth = 0.42; g.strokeRect(x, y, w, h);
+  }, 0.12);
+}
+const SOLAR_BLUE = ['#132550', 'rgba(140,175,240,.28)', 'rgba(110,160,255,.38)', 'rgba(170,120,255,.14)'];
+const SOLAR_VIOLET = ['#21184a', 'rgba(180,160,255,.3)', 'rgba(160,130,255,.38)', 'rgba(90,170,255,.12)'];
+function rod(g, x0, y0, x1, y1, w) {   // a round strut: dark, with a bright line along it
+  g.lineCap = 'round';
+  g.strokeStyle = '#1c1f25'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  g.strokeStyle = '#8f98a6'; g.lineWidth = w * 0.55; g.stroke();
+  g.strokeStyle = 'rgba(235,242,250,.55)'; g.lineWidth = w * 0.18; g.stroke();
+  g.lineCap = 'butt';
+}
+
+function ship(g, kind, light, ang) {
   g.lineJoin = 'round';
-  if (kind === 1) {          // sweeper: a stubby tug pushing a wide scoop
-    const hl = 12 + 8 * sz, tE = tierOf(sp), tS = tierOf(sz), tX = tierOf(ex), bx = 4, bw = 3.5;
-    for (const [ey, w] of tE < 2 ? [[0, 2.6]] : [[-2.8, 1.8], [2.8, 1.8]]) { exhaust(g, -9, ey, w, fl); nozzle(g, -7, ey, w); }   // Sweep Engines: a second engine
-    if (tE >= 3) for (const sgn of [-1, 1]) {                                       // ... then booster pods
-      exhaust(g, -11, sgn * 6.3, 0.9, fl * 0.7);
-      g.fillStyle = '#5d6676'; g.fillRect(-7, sgn * 5 - 0.4, 1.2, 0.8);
-      g.fillStyle = metal(g, sgn * 6.3 - 1.2, sgn * 6.3 + 1.2); g.beginPath(); g.roundRect(-11, sgn * 6.3 - 1.2, 5, 2.4, 1.1); g.fill();
-      if (tE === 4) { g.fillStyle = `rgb(${krgb})`; g.fillRect(-8.2, sgn * 6.3 - 1.2, 0.7, 2.4); }
-    }
-    g.strokeStyle = '#7d8798'; g.lineWidth = 1.1; g.beginPath();                    // struts holding the scoop
-    g.moveTo(2, -5); g.lineTo(bx, -(hl - 2)); g.moveTo(2, 5); g.lineTo(bx, hl - 2);
-    if (tS >= 2) { g.moveTo(3, -3); g.lineTo(bx, -hl * 0.55); g.moveTo(3, 3); g.lineTo(bx, hl * 0.55); }
-    g.stroke();
-    for (const sgn of [-1, 1]) { g.fillStyle = '#9b6527'; poly(g, bx, sgn * hl, bx + bw + 2.2, sgn * (hl - 1.8), bx + bw + 2.2, sgn * (hl - 3.4), bx + bw, sgn * (hl - 2.2)); g.fill(); }   // bent-in tips
-    g.fillStyle = lgrad(g, bx, 0, bx + bw, 0, 0, '#8a5a22', 0.45, '#dd9644', 1, '#a86b2a'); g.fillRect(bx, -hl, bw, 2 * hl);   // Wide Scoop: longer blade
-    g.strokeStyle = 'rgba(60,40,20,.5)'; g.lineWidth = 0.3; g.beginPath();
-    for (let yy = -hl + 3; yy < hl; yy += 3) { g.moveTo(bx + 0.4, yy); g.lineTo(bx + bw - 1.6, yy); } g.stroke();   // ribs
-    g.save(); g.beginPath(); g.rect(bx + bw - 1.3, -hl, 1.3, 2 * hl); g.clip(); g.fillStyle = '#2a2118';   // hazard stripes on the edge
-    for (let yy = -hl - 2; yy < hl; yy += 2.4) { poly(g, bx + bw - 1.3, yy, bx + bw, yy + 1.3, bx + bw, yy + 2.5, bx + bw - 1.3, yy + 1.2); g.fill(); }
-    g.restore();
-    g.strokeStyle = '#ffcf8f'; g.lineWidth = 0.5; g.strokeRect(bx, -hl, bw, 2 * hl);
-    let front = bx + bw;
-    if (tS >= 2) {                                                                  // a second, forward blade
-      g.fillStyle = '#7d8798'; g.fillRect(front, -hl * 0.5, 1, 1); g.fillRect(front, hl * 0.5 - 1, 1, 1);
-      g.fillStyle = lgrad(g, front + 1, 0, front + 2.6, 0, 0, '#ffcf8f', 1, '#c9893d'); g.fillRect(front + 1, -hl * 0.7, 1.6, hl * 1.4); front += 2.6;
-    }
-    if (tS >= 3) { g.fillStyle = '#e9eef6'; for (let yy = -hl * 0.62; yy <= hl * 0.62; yy += 2.2) { poly(g, front, yy - 0.6, front + 1.1, yy, front, yy + 0.6); g.fill(); } }   // teeth
-    if (tS === 4) { g.strokeStyle = `rgba(${krgb},.9)`; g.lineWidth = 0.5; g.beginPath(); g.moveTo(front + 1.1, -hl * 0.62); g.lineTo(front + 1.1, hl * 0.62); g.stroke(); }
-    g.fillStyle = metal(g, -5, 5); g.beginPath(); g.roundRect(-7, -5, 11, 10, 1.4); g.fill();   // hull
-    g.fillStyle = 'rgba(40,48,62,.5)'; g.beginPath(); g.roundRect(-7, -5, 3, 10, [1.4, 0, 0, 1.4]); g.fill();
-    g.fillStyle = '#6b7586'; g.fillRect(-6, -5.7, 9, 0.7); g.fillRect(-6, 5, 9, 0.7);   // side rails
-    g.strokeStyle = 'rgba(50,58,74,.55)'; g.lineWidth = 0.3; g.beginPath();
-    g.moveTo(-4, -2.8); g.lineTo(0.6, -2.8); g.moveTo(-4, 2.8); g.lineTo(0.6, 2.8); g.moveTo(0.6, -5); g.lineTo(0.6, 5); g.stroke();
-    g.fillStyle = lgrad(g, 1, -2.6, 3.6, 2.6, 0, '#9fd4ff', 0.35, '#2a5fa8', 1, '#0d1f3d'); g.beginPath(); g.roundRect(1.2, -2.6, 2.4, 5.2, 0.8); g.fill();   // cab window
-    g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(1.6, -2.1, 0.5, 2.2);
-    if (od > 0) { g.fillStyle = `rgba(${krgb},${0.3 + 0.7 * od})`; g.fillRect(-3.4, -5, 0.8, 10); }   // Overdrive stripe
-    for (let k = 0, m = Math.ceil(ex * 3); k < m; k++) for (const cy of [-8.4, 5.6]) {   // Cargo Hold: crates along the hull
-      const cx = -5.6 + k * 3.3;
-      g.fillStyle = lgrad(g, 0, cy, 0, cy + 2.8, 0, '#b89a62', 1, '#6d5630'); g.fillRect(cx, cy, 2.8, 2.8);
-      g.strokeStyle = tX === 4 ? '#ffd447' : '#4e3d22'; g.lineWidth = 0.3; g.strokeRect(cx, cy, 2.8, 2.8);
-      g.beginPath(); g.moveTo(cx, cy + 1.4); g.lineTo(cx + 2.8, cy + 1.4); g.stroke();
-      if (tX >= 3) { g.fillStyle = `rgb(${krgb})`; g.fillRect(cx + 1.1, cy + 0.5, 0.6, 0.6); }
-    }
-    lamp(g, -1.6, 0, 2, light); navLights(g, 3.3, 4.3);
-    return;
+  if (kind === 1) return sweeper(g, light);
+  if (kind === 3) return station(g, light, ang);
+  if (kind === 2) return hunter(g, light);
+  return probe(g, light);
+}
+
+function probe(g, light) {   // a satellite: gold foil, dark solar wings, a white dish
+  const L = look[0], sp = min1(L[0]), sz = min1(L[1]), ex = min1(L[2]), ex2 = min1(L[3]), od = lookOD, krgb = KIND_RGB[0], rnd = rng(101);
+  const fl = 1.5 + 7 * sp + 4 * od, pl = 7 + 5 * sz, dish = 3 + 2.5 * ex, tE = tierOf(sp), tP = tierOf(sz), tD = tierOf(ex), tC = tierOf(ex2);
+  const eng = tE < 2 ? [0] : tE < 3 ? [-2, 2] : [-2.6, 0, 2.6], ew = [2.0, 1.45, 1.05][eng.length - 1];
+  for (const ey of eng) { plume(g, -6.8, ey, ew * 0.8, fl); bell(g, -5, ey, ew); }
+  if (tE >= 3) for (const sgn of [-1, 1]) {
+    part(g, () => P(g, -2.5, sgn * 4, -7.4, sgn * 6.4, -6.2, sgn * 4), lit(g, [96, 102, 112], sgn * 4, sgn * 6.4), null, 0.2);
+    if (tE === 4) glow(g, -7, sgn * 6, 0.3, krgb);
   }
-  if (kind === 3) {          // station: a ring-shaped hub with arms (it does not turn with its heading)
-    g.rotate(-ang);
-    const tD = tierOf(sp), arms = 4 + 2 * Math.floor(sz * 2.01), R = 9 + 3 * sz, step = 6.2832 / arms;   // Pulse Reach: bigger ring, more arms
-    if (tD >= 2) {                                                                  // Pulse Drive: outer emitter ring, then a second one
-      if (tD === 4) { g.strokeStyle = `rgba(${krgb},.18)`; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, R + 9, 0, 6.2832); g.stroke(); }
-      g.strokeStyle = `rgba(${krgb},.6)`; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, R + 9, 0, 6.2832); g.stroke();
-      if (tD >= 3) { g.setLineDash([1.2, 1.2]); g.strokeStyle = `rgba(${krgb},.45)`; g.lineWidth = 0.5; g.beginPath(); g.arc(0, 0, R + 10.6, 0, 6.2832); g.stroke(); g.setLineDash([]); }
-      for (let a = 0; a < arms; a++) { const th = a * step + 0.7854 + step / 2; lamp(g, Math.cos(th) * (R + 9), Math.sin(th) * (R + 9), 0.7, '205,187,255'); }
-    }
-    for (let a = 0; a < arms; a++) {                                                // truss arms with a solar module at each end
-      g.save(); g.rotate(a * step + 0.7854);
-      g.strokeStyle = '#8b95a8'; g.lineWidth = 0.55; g.beginPath(); g.moveTo(5, -1); g.lineTo(R + 4.5, -1); g.moveTo(5, 1); g.lineTo(R + 4.5, 1);
-      for (let xx = 5, zz = 1; xx < R + 4; xx += 1.6, zz = -zz) { g.moveTo(xx, -zz); g.lineTo(xx + 1.6, zz); }
-      g.stroke();
-      g.fillStyle = lgrad(g, R + 4.5, -3.2, R + 7, 3.2, 0, '#3b2f8a', 0.5, '#7a66e0', 1, '#33287a'); g.fillRect(R + 4.5, -3.2, 2.5, 6.4);
-      g.strokeStyle = 'rgba(205,187,255,.6)'; g.lineWidth = 0.25; g.strokeRect(R + 4.5, -3.2, 2.5, 6.4);
-      g.beginPath(); for (let yy = -1.6; yy < 3.2; yy += 1.6) { g.moveTo(R + 4.5, yy); g.lineTo(R + 7, yy); } g.stroke();
-      g.restore();
-    }
-    g.strokeStyle = '#3c4454'; g.lineWidth = 3.4; g.beginPath(); g.arc(0, 0, R, 0, 6.2832); g.stroke();   // the ring
-    g.strokeStyle = '#c6cedb'; g.lineWidth = 2.2; g.beginPath(); g.arc(0, 0, R, 0, 6.2832); g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 0.4; g.beginPath(); g.arc(0, 0, R - 0.7, 3.3, 5.6); g.stroke();
-    g.fillStyle = '#ffe2a8';                                                         // lit windows around it
-    for (let k = 0, n = arms * 3; k < n; k++) { if (k % 3 === 0) continue; const th = (k / n) * 6.2832 + 0.7854; g.fillRect(Math.cos(th) * R - 0.35, Math.sin(th) * R - 0.35, 0.7, 0.7); }
-    g.strokeStyle = 'rgba(40,46,58,.8)'; g.lineWidth = 0.35; g.beginPath();          // joints where the arms meet it
-    for (let a = 0; a < arms; a++) { const th = a * step + 0.7854, c = Math.cos(th), s = Math.sin(th); g.moveTo(c * (R - 1.6), s * (R - 1.6)); g.lineTo(c * (R + 1.6), s * (R + 1.6)); }
-    g.stroke();
-    g.strokeStyle = `rgba(${krgb},.18)`; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R - 2.4, 0, 6.2832); g.stroke();
-    if (sp > 0) { g.strokeStyle = '#b9a0ff'; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, R - 2.4, -1.5708, -1.5708 + 6.2832 * sp); g.stroke(); }   // charge coil fills up
-    const gr = g.createRadialGradient(-1.6, -1.6, 0.4, 0, 0, 5.4); gr.addColorStop(0, '#f6f8fc'); gr.addColorStop(0.5, '#c6cedb'); gr.addColorStop(1, '#646e7e');
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 5.2, 0, 6.2832); g.fill();          // hub
-    g.strokeStyle = 'rgba(50,58,74,.6)'; g.lineWidth = 0.3; g.beginPath(); g.arc(0, 0, 3.9, 0, 6.2832); g.stroke();
-    g.fillStyle = '#4a5262'; for (let k = 0; k < 4; k++) { const th = k * 1.5708; g.fillRect(Math.cos(th) * 4.5 - 0.5, Math.sin(th) * 4.5 - 0.5, 1, 1); }   // docking ports
-    if (od > 0) { g.strokeStyle = `rgba(${krgb},${0.3 + 0.7 * od})`; g.lineWidth = 0.6; g.beginPath(); g.arc(0, 0, 6.2, 0, 6.2832); g.stroke(); }
-    lamp(g, 0, 0, 2.3 + od, light);
-    return;
-  }
-  if (kind === 2) {          // hunter: a sleek dart with swept wings and a glass canopy
-    const wing = 8 + 4 * sp, nose = 11 + 4 * sz, tE = tierOf(sp), tN = tierOf(sz), tB = tierOf(ex);   // Afterburners: longer wings; Quick Extraction: longer nose
-    if (tE >= 3) for (const sgn of [-1, 1]) { exhaust(g, -6, sgn * 1.6, 1.3, fl + 1); nozzle(g, -4, sgn * 1.6, 1.3); }   // twin engines
-    else { exhaust(g, -6, 0, 2, fl + 1); nozzle(g, -4, 0, 2); }
-    for (const sgn of [-1, 1]) {
-      g.fillStyle = lgrad(g, 0, sgn * 2, 0, sgn * wing, 0, '#b3bccb', 1, '#646d7d');
-      poly(g, 0.5, sgn * 2, -8.6, sgn * wing, -10.4, sgn * wing, -6.4, sgn * 2.6); g.fill();   // wing
-      g.strokeStyle = 'rgba(40,48,62,.55)'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(-3.2, sgn * 2.4); g.lineTo(-9.2, sgn * (wing - 0.4)); g.stroke();
-      if (tB >= 2) { g.strokeStyle = 'rgba(255,212,71,.85)'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(-0.6, sgn * 2.3); g.lineTo(-8.4, sgn * (wing - 0.5)); g.stroke(); }   // Bounty: gold wing stripes
-      if (tE >= 2) { g.fillStyle = '#8b95a8'; poly(g, 6, sgn * 1.4, 3.4, sgn * 4.4, 2.4, sgn * 4.4, 3.2, sgn * 1.7); g.fill(); }   // canard fins
-      if (tE === 4) { g.fillStyle = `rgb(${krgb})`; poly(g, -8.6, sgn * wing, -10.4, sgn * wing, -11.4, sgn * (wing + 1.3), -9.4, sgn * (wing + 1.3)); g.fill(); }
-      if (ex > 0) { g.fillStyle = '#ffd447'; g.fillRect(-10.2, sgn * wing - 0.8, 1.6, 1.6); }
-    }
-    navLights(g, -9, wing - 1.8);
-    g.fillStyle = lgrad(g, 0, -4.5, 0, 4.5, 0, '#f6f8fc', 0.5, '#d2d8e3', 1, '#7f8999');   // body
-    poly(g, nose, 0, 2.5, -2.7, -6, -4.5, -3.8, 0, -6, 4.5, 2.5, 2.7); g.fill();
-    g.strokeStyle = 'rgba(60,70,90,.45)'; g.lineWidth = 0.3; g.beginPath();
-    g.moveTo(nose - 1.5, 0); g.lineTo(4.8, 0); g.moveTo(-0.6, 0); g.lineTo(-3.6, 0); g.moveTo(-1, -3.2); g.lineTo(-1, 3.2); g.stroke();
-    if (ex > 0) {                                                                   // Bounty: gold trim
-      g.strokeStyle = `rgba(255,212,71,${0.35 + 0.65 * ex})`; g.lineWidth = 0.7; g.beginPath();
-      g.moveTo(nose, 0); g.lineTo(2.5, -2.7); g.lineTo(-6, -4.5); g.moveTo(nose, 0); g.lineTo(2.5, 2.7); g.lineTo(-6, 4.5); g.stroke();
-    }
-    if (od > 0) { g.strokeStyle = `rgba(${krgb},${0.3 + 0.7 * od})`; g.lineWidth = 0.6; g.beginPath(); g.moveTo(6, -1.2); g.lineTo(-2.5, -3); g.moveTo(6, 1.2); g.lineTo(-2.5, 3); g.stroke(); }
-    if (tN >= 2) {                                                                  // Quick Extraction: claws on the nose, longer when maxed
-      const reach = tN === 4 ? 3 : 1.6;
-      g.strokeStyle = tN === 4 ? '#ffe9a8' : '#cfd6e4'; g.lineWidth = 0.6; g.beginPath();
-      for (const sgn of [-1, 1]) { g.moveTo(nose - 5, sgn * 1.1); g.lineTo(nose + reach, sgn * 2.2); g.lineTo(nose + reach + 0.8, sgn * 1.2); }
-      g.stroke();
-    }
-    if (tN >= 3) lamp(g, nose, 0, 0.8, krgb);
-    g.fillStyle = lgrad(g, 0.4, -1.4, 4, 1.4, 0, '#a8dcff', 0.4, '#2a5fa8', 1, '#0b1a33'); g.beginPath(); g.ellipse(2.4, 0, 2.8, 1.35, 0, 0, 6.2832); g.fill();   // canopy
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(2.8, -0.55, 1.1, 0.3, -0.15, 0, 6.2832); g.fill();
-    if (tB >= 3) { g.strokeStyle = '#ffd447'; g.lineWidth = 0.4; g.beginPath(); g.ellipse(2.4, 0, 2.8, 1.35, 0, 0, 6.2832); g.stroke(); }
-    lamp(g, -2.4, 0, 1.4, light);
-    return;
-  }
-  // probe: a small box with solar panels and a dish
-  const pl = 7 + 5 * sz, dish = 3 + 2.5 * ex, tE = tierOf(sp), tP = tierOf(sz), tD = tierOf(ex), tC = tierOf(ex2);   // Probe Gravity: longer panels; Fire Rate: bigger dish
-  const eng = tE < 2 ? [0] : tE < 3 ? [-2, 2] : [-2.6, 0, 2.6], ew = [2.2, 1.6, 1.15][eng.length - 1];   // Probe Engines: more engines
-  for (const ey of eng) { exhaust(g, -7, ey, ew, fl); nozzle(g, -5, ey, ew); }
-  if (tE >= 3) for (const sgn of [-1, 1]) {                                        // stabiliser fins
-    g.fillStyle = '#7d8798'; poly(g, -2.5, sgn * 4, -7.4, sgn * 6.4, -6.2, sgn * 4); g.fill();
-    if (tE === 4) { g.fillStyle = `rgb(${krgb})`; poly(g, -6.4, sgn * 5.9, -7.4, sgn * 6.4, -6.9, sgn * 5.5); g.fill(); }
-  }
-  const pw = tP >= 2 ? 8 : 6;                                                      // panels get wider, then a gold frame, then end caps
+  const pw = tP >= 2 ? 8 : 6;
   for (const sgn of [-1, 1]) {
     const y0 = sgn * 5.6, y1 = sgn * (4.5 + pl), top = Math.min(y0, y1), len = Math.abs(y1 - y0);
-    g.fillStyle = '#8b95a8'; g.fillRect(-0.6, sgn > 0 ? 4 : -5.6, 1.2, 1.6);
-    g.fillStyle = lgrad(g, -pw / 2, top, pw / 2, top + len, 0, '#1a3a85', 0.45, '#3f82ea', 0.55, '#2d66c8', 1, '#16306e'); g.fillRect(-pw / 2, top, pw, len);
-    g.strokeStyle = 'rgba(160,205,255,.5)'; g.lineWidth = 0.25; g.beginPath();
-    for (let xx = -pw / 2 + 2; xx < pw / 2 - 0.1; xx += 2) { g.moveTo(xx, top); g.lineTo(xx, top + len); }
-    for (let yy = top + 1.8; yy < top + len - 0.1; yy += 1.8) { g.moveTo(-pw / 2, yy); g.lineTo(pw / 2, yy); }
-    g.stroke();
-    g.strokeStyle = tP >= 3 ? '#ffd447' : '#9cc4ff'; g.lineWidth = 0.5; g.strokeRect(-pw / 2, top, pw, len);
-    if (tP === 4) { g.fillStyle = '#cfd6e4'; g.fillRect(-pw / 2 - 0.5, sgn > 0 ? top + len - 0.8 : top, pw + 1, 0.8); }
-    if (tC >= 2) for (const ex0 of [-pw / 2, pw / 2]) lamp(g, ex0, y1, 0.5, '255,120,100');
+    rod(g, 0, sgn * 3.8, 0, sgn * 5.8, 0.9);
+    solar(g, rnd, -pw / 2, top, pw, len, tP >= 3 ? '#b49a5c' : '#7f8896', 1, SOLAR_BLUE);
+    if (tP === 4) { g.fillStyle = '#8d96a3'; g.fillRect(-pw / 2 - 0.4, sgn > 0 ? top + len - 0.7 : top, pw + 0.8, 0.7); }
+    if (tC >= 2) for (const ex0 of [-pw / 2, pw / 2]) glow(g, ex0, y1, 0.28, '255,110,90', 0.9);
   }
-  if (ex2 > 0) for (const sgn of [-1, 1]) {                                        // Probe Supernova: red emitters on the panel tips
+  if (ex2 > 0) for (const sgn of [-1, 1]) {   // Supernova: emitter pods on the panel tips
     const r = 0.9 + 1.1 * ex2, ey = sgn * (4.5 + pl + r * 0.7);
-    if (tC >= 3) { g.strokeStyle = 'rgba(255,140,120,.7)'; g.lineWidth = 0.35; g.beginPath(); g.arc(0, ey, r + 1, 0, 6.2832); g.stroke(); }
-    lamp(g, 0, ey, r, '255,90,77');
+    part(g, () => { g.beginPath(); g.arc(0, ey, r * 0.85, 0, TAU); }, rgr(g, 0, ey, 0, r, 0, '#5a606a', 1, '#16181d'), null, 0.2);
+    glow(g, 0, ey, r * 0.5, '255,80,60', 0.8 + 0.4 * ex2);
+    if (tC >= 3) { g.strokeStyle = 'rgba(255,120,100,.35)'; g.lineWidth = 0.2; g.beginPath(); g.arc(0, ey, r + 0.8, 0, TAU); g.stroke(); }
   }
-  g.fillStyle = metal(g, -4, 4); g.beginPath(); g.roundRect(-5, -4, 10, 8, 1.5); g.fill();   // body
-  g.fillStyle = 'rgba(40,48,62,.5)'; g.beginPath(); g.roundRect(-5, -4, 3, 8, [1.5, 0, 0, 1.5]); g.fill();
-  g.strokeStyle = 'rgba(50,58,74,.55)'; g.lineWidth = 0.3; g.beginPath();
-  g.moveTo(3.2, -4); g.lineTo(3.2, 4); g.moveTo(-2, -2.6); g.lineTo(3.2, -2.6); g.moveTo(-2, 2.6); g.lineTo(3.2, 2.6); g.stroke();
-  g.fillStyle = '#5d6676'; for (const [rx, ry] of [[-1.2, -3.3], [-1.2, 3.3], [2.4, -3.3], [2.4, 3.3]]) g.fillRect(rx - 0.25, ry - 0.25, 0.5, 0.5);   // rivets
-  if (od > 0) { g.fillStyle = `rgba(${krgb},${0.3 + 0.7 * od})`; g.fillRect(-1.6, -4, 0.8, 8); }   // Overdrive stripe
+  // the body: gold foil (crinkled), a grey instrument deck at the front
+  part(g, () => { g.beginPath(); g.roundRect(-5, -4, 10, 8, 0.7); }, lit(g, [196, 150, 62], -4, 4), () => {
+    for (let k = 0; k < 90; k++) {
+      const x = -5 + 10 * rnd(), y = -4 + 8 * rnd(), s = 0.5 + 1.3 * rnd(), a = rnd() * TAU;
+      g.fillStyle = rnd() < 0.5 ? `rgba(255,236,180,${0.06 + 0.2 * rnd()})` : `rgba(60,36,6,${0.08 + 0.25 * rnd()})`;
+      P(g, x, y, x + Math.cos(a) * s, y + Math.sin(a) * s, x + Math.cos(a + 2) * s * 0.7, y + Math.sin(a + 2) * s * 0.7); g.fill();
+    }
+    g.strokeStyle = 'rgba(255,240,200,.25)'; g.lineWidth = 0.1;
+    for (let k = 0; k < 12; k++) { let x = -5 + 10 * rnd(), y = -4 + 8 * rnd(); g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 3; j++) { x += (rnd() - 0.5) * 2.4; y += (rnd() - 0.5) * 2.4; g.lineTo(x, y); } g.stroke(); }
+    g.fillStyle = lit(g, [70, 76, 86], -4, 4); g.fillRect(2.4, -4, 2.6, 8);   // instrument deck
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(2.4, -4, 0.2, 8);
+    g.fillStyle = lit(g, [200, 205, 212], -2.8, 2.8); g.fillRect(2.9, -2.8, 1.5, 5.6);   // radiator
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 0.08; g.beginPath(); for (let yy = -2.4; yy < 2.8; yy += 0.5) { g.moveTo(2.9, yy); g.lineTo(4.4, yy); } g.stroke();
+    if (od > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${krgb},${0.25 + 0.6 * od})`; g.fillRect(-1.7, -4, 0.55, 8); g.restore(); }
+  });
+  // the dish on its boom
   const cx = 7.5 + dish;
-  g.strokeStyle = '#cfd6e4'; g.lineWidth = 1; g.beginPath(); g.moveTo(5, 0); g.lineTo(cx - dish + 0.3, 0); g.stroke();   // boom
-  g.fillStyle = lgrad(g, cx - dish, 0, cx - dish * 0.3, 0, 0, '#8d98ab', 1, '#eef2f8'); g.beginPath(); g.arc(cx, 0, dish, 1.9, 4.38); g.closePath(); g.fill();   // dish
-  g.strokeStyle = tD === 4 ? `rgb(${krgb})` : '#e3e8f2'; g.lineWidth = 0.7; g.beginPath(); g.arc(cx, 0, dish, 1.9, 4.38); g.stroke();
-  if (tD >= 2) {                                                                    // a feed horn held in front of the dish
+  rod(g, 5, 0, cx - dish + 0.4, 0, 0.8);
+  part(g, () => { g.beginPath(); g.arc(cx, 0, dish, 1.9, 4.38); g.closePath(); }, lg(g, cx - dish, 0, cx - dish * 0.25, 0, 0, '#6f7782', 0.55, '#d9dde3', 1, '#f4f6f8'), () => {
+    g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 0.1; for (let k = 1; k < 4; k++) { g.beginPath(); g.arc(cx + dish * 0.12 * k, 0, dish * (1 - 0.18 * k), 1.95, 4.33); g.stroke(); }
+  }, 0.45);
+  if (tD >= 2) {
     const fx = cx - dish * 0.5, ey = Math.sin(1.9) * dish, exx = cx + Math.cos(1.9) * dish;
-    g.strokeStyle = '#aeb8c9'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(exx, ey); g.lineTo(fx, 0); g.lineTo(exx, -ey); g.stroke();
-    lamp(g, fx, 0, 0.5, krgb);
+    g.strokeStyle = 'rgba(170,178,190,.9)'; g.lineWidth = 0.16; g.beginPath(); g.moveTo(exx, ey); g.lineTo(fx, 0); g.lineTo(exx, -ey); g.stroke();
+    g.fillStyle = '#3a3f47'; g.beginPath(); g.arc(fx, 0, 0.42, 0, TAU); g.fill();
+    glow(g, fx, 0, 0.22, krgb, tD === 4 ? 1.3 : 0.8);
   }
-  if (tD >= 3) { g.strokeStyle = '#cfd6e4'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(3.6, 2.2); g.lineTo(6.2, 4.8); g.stroke(); g.fillStyle = '#e3e8f2'; g.beginPath(); g.arc(6.2, 4.8, 0.55, 0, 6.2832); g.fill(); }   // whip antenna
-  g.fillStyle = lgrad(g, 3.6, -1.6, 4.6, 1.6, 0, '#9fd4ff', 1, '#0d1f3d'); g.beginPath(); g.roundRect(3.5, -1.5, 1.1, 3, 0.4); g.fill();   // sensor window
-  lamp(g, 0.6, 0, 2, light); navLights(g, -3.9, 3.3);
+  if (tD >= 3) { g.strokeStyle = 'rgba(200,206,214,.8)'; g.lineWidth = 0.14; g.beginPath(); g.moveTo(3.6, 2.2); g.lineTo(6.4, 5); g.stroke(); glow(g, 6.4, 5, 0.18, '255,255,255', 0.5); }
+  lamp(g, 0.4, 0, 1.15, light); navLights(g, -3.9, 3.3);
 }
-// what the hangar is building right now, for the picture: which helper and how far along (0..1)
-function buildInfo() { return buildQ.length ? { kind: buildQ[0].kind, p: Math.max(0, Math.min(1, 1 - buildQ[0].left / BUILD_T[buildQ[0].kind])) } : null; }
-// the Fleet Hangar itself, centred on (0, 0) with radius about 1; build shows the helper being made inside its bay
-function drawHangar(g, time, hot, build) {
-  let gr = g.createRadialGradient(0, 0, 0.5, 0, 0, 1.32); gr.addColorStop(0, 'rgba(255,184,74,.12)'); gr.addColorStop(1, 'rgba(255,184,74,0)');
-  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1.32, 0, 6.2832); g.fill();
-  for (const sgn of [-1, 1]) {   // solar wings on both sides
-    const x0 = sgn > 0 ? 0.7 : -0.9;
-    g.fillStyle = lgrad(g, x0, -0.17, x0 + 0.2, 0.17, 0, '#1a3a85', 0.5, '#3f82ea', 1, '#16306e'); g.fillRect(x0, -0.17, 0.2, 0.34);
-    g.strokeStyle = 'rgba(160,205,255,.5)'; g.lineWidth = 0.006; g.beginPath();
-    for (let k = 1; k < 4; k++) { g.moveTo(x0, -0.17 + k * 0.085); g.lineTo(x0 + 0.2, -0.17 + k * 0.085); }
-    g.moveTo(x0 + 0.1, -0.17); g.lineTo(x0 + 0.1, 0.17); g.stroke();
-    g.strokeStyle = '#9cc4ff'; g.lineWidth = 0.01; g.strokeRect(x0, -0.17, 0.2, 0.34);
+
+function sweeper(g, light) {   // an industrial tug: worn paint, a heavy steel scoop on hydraulic arms, cargo containers
+  const L = look[1], sp = min1(L[0]), sz = min1(L[1]), ex = min1(L[2]), od = lookOD, krgb = KIND_RGB[1], rnd = rng(202);
+  const fl = 1.5 + 7 * sp + 4 * od, hl = 12 + 8 * sz, tE = tierOf(sp), tS = tierOf(sz), tX = tierOf(ex), bx = 4, bw = 3.5;
+  for (const [ey, w] of tE < 2 ? [[0, 2.6]] : [[-2.8, 1.8], [2.8, 1.8]]) { plume(g, -8.8, ey, w * 0.8, fl); bell(g, -7, ey, w); }
+  if (tE >= 3) for (const sgn of [-1, 1]) {
+    plume(g, -11, sgn * 6.3, 0.75, fl * 0.7);
+    rod(g, -7, sgn * 5, -8, sgn * 5.8, 0.6);
+    part(g, () => { g.beginPath(); g.roundRect(-11, sgn * 6.3 - 1.2, 5, 2.4, 1.1); }, lit(g, [120, 126, 136], sgn * 6.3 - 1.2, sgn * 6.3 + 1.2), null, 0.2);
+    if (tE === 4) glow(g, -7.8, sgn * 6.3, 0.3, krgb);
   }
-  g.save(); g.rotate(time * 0.08);                                                    // slowly turning docking ring on spokes
-  g.strokeStyle = '#3a4356'; g.lineWidth = 0.022; g.beginPath();
-  for (let a = 0; a < 6; a++) {
-    const th = a * 1.0472 + 0.5236, c = Math.cos(th), s = Math.sin(th);
-    for (const o of [-0.035, 0.035]) { g.moveTo(c * 0.7 - s * o, s * 0.7 + c * o); g.lineTo(c * 0.97 - s * o, s * 0.97 + c * o); }
+  // hydraulic arms holding the scoop
+  rod(g, 2, -5, bx, -(hl - 2), 1.1); rod(g, 2, 5, bx, hl - 2, 1.1);
+  if (tS >= 2) { rod(g, 3, -3, bx, -hl * 0.55, 0.8); rod(g, 3, 3, bx, hl * 0.55, 0.8); }
+  const steel = [112, 118, 128];
+  for (const sgn of [-1, 1]) part(g, () => P(g, bx, sgn * hl, bx + bw + 2.2, sgn * (hl - 1.8), bx + bw + 2.2, sgn * (hl - 3.4), bx + bw, sgn * (hl - 2.2)), litX(g, steel, bx, bx + bw + 2.2), null, 0.2);
+  part(g, () => { g.beginPath(); g.rect(bx, -hl, bw, 2 * hl); }, litX(g, steel, bx, bx + bw), () => {
+    for (let yy = -hl + 3; yy < hl; yy += 3) { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(bx + 0.3, yy, bw - 1.5, 0.2); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(bx + 0.3, yy + 0.2, bw - 1.5, 0.12); }
+    g.save(); g.beginPath(); g.rect(bx + bw - 1.2, -hl, 1.2, 2 * hl); g.clip();   // worn hazard paint on the edge
+    g.fillStyle = 'rgba(176,122,46,.85)'; g.fillRect(bx + bw - 1.2, -hl, 1.2, 2 * hl);
+    g.fillStyle = 'rgba(20,20,22,.85)'; for (let yy = -hl - 2; yy < hl; yy += 2.4) { P(g, bx + bw - 1.2, yy, bx + bw, yy + 1.2, bx + bw, yy + 2.4, bx + bw - 1.2, yy + 1.2); g.fill(); }
+    for (let k = 0; k < hl * 1.5; k++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '200,205,212' : '10,10,12'},${0.2 + 0.3 * rnd()})`; g.fillRect(bx + bw - 1.2 + rnd() * 1.1, -hl + rnd() * 2 * hl, 0.12 + rnd() * 0.3, 0.1 + rnd() * 0.25); }
+    g.restore();
+    g.fillStyle = 'rgba(230,236,244,.35)'; g.fillRect(bx + bw - 0.18, -hl, 0.18, 2 * hl);
+  });
+  let front = bx + bw;
+  if (tS >= 2) {
+    g.fillStyle = '#3a3f47'; g.fillRect(front, -hl * 0.5, 1, 1); g.fillRect(front, hl * 0.5 - 1, 1, 1);
+    part(g, () => { g.beginPath(); g.rect(front + 1, -hl * 0.7, 1.6, hl * 1.4); }, litX(g, [120, 126, 136], front + 1, front + 2.6), null, 0.3);
+    front += 2.6;
   }
-  g.stroke();
-  g.strokeStyle = '#1c2330'; g.lineWidth = 0.1; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.stroke();
-  g.strokeStyle = hot ? '#ffe2a8' : '#8b95a8'; g.lineWidth = 0.05; g.beginPath(); g.arc(0, 0, 1, 0, 6.2832); g.stroke();
-  g.strokeStyle = '#1c2330'; g.lineWidth = 0.012; g.beginPath();
-  for (let a = 0; a < 36; a++) { const th = a * 0.17453, c = Math.cos(th), s = Math.sin(th); g.moveTo(c * 0.975, s * 0.975); g.lineTo(c * 1.025, s * 1.025); }   // ring segments
-  g.stroke();
-  for (let a = 0; a < 6; a++) {                                                       // docking clamps, each with a guide light
-    g.rotate(1.0472);
-    g.fillStyle = '#c98a35'; g.fillRect(0.92, -0.075, 0.16, 0.15);
-    g.fillStyle = '#ffb84a'; g.fillRect(0.935, -0.06, 0.13, 0.12);
-    g.fillStyle = '#2a2118'; g.fillRect(0.985, -0.03, 0.06, 0.06);
-    lamp(g, 1.11, 0, 0.012, '63,224,197');
+  if (tS >= 3) for (let yy = -hl * 0.62; yy <= hl * 0.62; yy += 2.2) { g.fillStyle = lg(g, 0, yy - 0.6, 0, yy + 0.6, 0, '#4b5058', 0.5, '#c9ced6', 1, '#3a3e45'); P(g, front, yy - 0.6, front + 1.1, yy, front, yy + 0.6); g.fill(); }
+  if (tS === 4) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${krgb},.8)`; g.lineWidth = 0.3; g.beginPath(); g.moveTo(front + 1.1, -hl * 0.62); g.lineTo(front + 1.1, hl * 0.62); g.stroke(); g.restore(); }
+  // cargo containers
+  const box = [[150, 64, 48], [62, 92, 120], [124, 128, 134], [170, 128, 58], [84, 110, 80]];
+  for (let k = 0, m = Math.ceil(ex * 3); k < m; k++) for (const cy of [-8.4, 5.6]) {
+    const cx = -5.6 + k * 3.3, col = box[(k * 2 + (cy > 0 ? 1 : 0)) % box.length];
+    part(g, () => { g.beginPath(); g.rect(cx, cy, 2.8, 2.8); }, lit(g, col, cy, cy + 2.8), () => {
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.08; g.beginPath(); for (let xx = cx + 0.4; xx < cx + 2.8; xx += 0.45) { g.moveTo(xx, cy); g.lineTo(xx, cy + 2.8); } g.stroke();
+      g.strokeStyle = tX === 4 ? 'rgba(220,226,234,.7)' : 'rgba(0,0,0,.45)'; g.lineWidth = 0.3; g.strokeRect(cx, cy, 2.8, 2.8);
+    }, 0.15);
+    if (tX >= 3) glow(g, cx + 1.4, cy + 1.4, 0.22, krgb, 0.8);
   }
-  g.restore();
-  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 0.008; g.beginPath(); g.arc(0, 0, 1.03, 3.4, 5.8); g.stroke();   // lit edge
-  const oct = r => { g.beginPath(); for (let a = 0; a < 8; a++) { const c = Math.cos(a * 0.7854 + 0.3927) * r, s = Math.sin(a * 0.7854 + 0.3927) * r; a ? g.lineTo(c, s) : g.moveTo(c, s); } g.closePath(); };
-  gr = g.createRadialGradient(-0.25, -0.3, 0.05, 0, 0, 0.8); gr.addColorStop(0, '#4b5770'); gr.addColorStop(0.6, '#2a3346'); gr.addColorStop(1, '#171d29');
-  g.fillStyle = gr; g.strokeStyle = hot ? '#ffe2a8' : '#aeb8c9'; g.lineWidth = 0.035; oct(0.72); g.fill(); g.stroke();   // hull
-  g.strokeStyle = 'rgba(150,170,200,.22)'; g.lineWidth = 0.012; oct(0.6); g.stroke();
-  g.beginPath(); for (let a = 0; a < 8; a++) { const th = a * 0.7854 + 0.3927; g.moveTo(Math.cos(th) * 0.6, Math.sin(th) * 0.6); g.lineTo(Math.cos(th) * 0.7, Math.sin(th) * 0.7); } g.stroke();   // plate seams
-  for (const wy of [-0.43, 0.39]) for (let k = 0; k < 8; k++) {                       // rows of windows, a few of them dark
-    if (k === 3 || k === 4) continue;
-    g.fillStyle = (k * 7 + (wy > 0 ? 3 : 0)) % 5 === 1 ? '#1a2030' : 'rgba(255,226,168,.9)'; g.fillRect(-0.36 + k * 0.103 - 0.022, wy - 0.016, 0.044, 0.032);
+  // the hull: grey with worn amber paint
+  const hull = () => P(g, -7, -4, -6, -5, 3, -5, 4, -4, 4, 4, 3, 5, -6, 5, -7, 4);
+  part(g, hull, lit(g, [150, 156, 166], -5, 5), () => {
+    g.fillStyle = lit(g, [168, 116, 46], -5, 5);
+    g.fillRect(-5.2, -5, 6, 2.2); g.fillRect(-5.2, 2.8, 6, 2.2);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(${rnd() < 0.6 ? '150,156,166' : '30,26,20'},${0.25 + 0.35 * rnd()})`; g.fillRect(-5.2 + rnd() * 6, (rnd() < 0.5 ? -5 : 2.8) + rnd() * 2.2, 0.1 + rnd() * 0.5, 0.08 + rnd() * 0.18); }
+    seams(g, rnd, -7, -5, 4, 5, 5);
+    greebles(g, rnd, -6.4, -2.4, 0.4, 2.4, 6, 1.1);
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-7, -5, 1.4, 10);
+    if (od > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${krgb},${0.25 + 0.6 * od})`; g.fillRect(-3.4, -5, 0.55, 10); g.restore(); }
+  });
+  part(g, () => { g.beginPath(); g.roundRect(1.2, -2.6, 2.4, 5.2, 0.6); }, lg(g, 1.2, -2.6, 3.6, 2.6, 0, '#26405c', 0.4, '#0d1828', 1, '#05080e'), () => {
+    g.strokeStyle = 'rgba(200,230,255,.45)'; g.lineWidth = 0.22; g.beginPath(); g.moveTo(1.6, 1.2); g.lineTo(2.6, -2.2); g.stroke();
+  }, 0.35);
+  lamp(g, -1.6, 0, 1.3, light); navLights(g, 3.3, 4.3);
+}
+
+function hunter(g, light) {   // a fighter: dark wings, a titanium body, a tinted canopy
+  const L = look[2], sp = min1(L[0]), sz = min1(L[1]), ex = min1(L[2]), od = lookOD, krgb = KIND_RGB[2], rnd = rng(303);
+  const fl = 1.5 + 7 * sp + 4 * od, wing = 8 + 4 * sp, nose = 11 + 4 * sz, tE = tierOf(sp), tN = tierOf(sz), tB = tierOf(ex);
+  if (tE >= 3) for (const sgn of [-1, 1]) { plume(g, -5.8, sgn * 1.6, 1.05, fl + 1); bell(g, -4, sgn * 1.6, 1.3); }
+  else { plume(g, -5.8, 0, 1.6, fl + 1); bell(g, -4, 0, 2); }
+  for (const sgn of [-1, 1]) {
+    const wp = () => P(g, 0.5, sgn * 2, -8.6, sgn * wing, -10.4, sgn * wing, -6.4, sgn * 2.6);
+    part(g, wp, lg(g, 0, sgn * 2, 0, sgn * wing, 0, '#8a93a1', 0.5, '#555c68', 1, '#2e333b'), () => {
+      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(-3.2, sgn * 2.4); g.lineTo(-9.2, sgn * (wing - 0.4)); g.moveTo(-5, sgn * 2.5); g.lineTo(-6.6, sgn * (wing * 0.6)); g.stroke();
+      if (tB >= 2) { g.strokeStyle = 'rgba(214,168,72,.75)'; g.lineWidth = 0.28; g.beginPath(); g.moveTo(-0.9, sgn * 2.4); g.lineTo(-8.6, sgn * (wing - 0.6)); g.stroke(); }
+      g.strokeStyle = 'rgba(235,242,250,.5)'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(0.5, sgn * 2); g.lineTo(-8.6, sgn * wing); g.stroke();   // lit leading edge
+    }, 0.15);
+    if (tE >= 2) part(g, () => P(g, 6, sgn * 1.4, 3.4, sgn * 4.4, 2.4, sgn * 4.4, 3.2, sgn * 1.7), lit(g, [96, 102, 112], sgn * 1.4, sgn * 4.4), null, 0.2);
+    if (tE === 4) glow(g, -10.2, sgn * (wing + 0.3), 0.35, krgb);
+    if (ex > 0) glow(g, -9.6, sgn * (wing - 0.3), 0.25, '255,200,90', 0.7);
   }
-  gr = g.createLinearGradient(0, -0.2, 0, 0.2); gr.addColorStop(0, '#04070c'); gr.addColorStop(0.5, '#111a2a'); gr.addColorStop(1, '#04070c');
-  g.fillStyle = gr; g.fillRect(-0.42, -0.2, 0.84, 0.4);                              // the bay
-  g.strokeStyle = 'rgba(255,184,74,.25)'; g.lineWidth = 0.008; g.setLineDash([0.04, 0.03]); g.beginPath(); g.moveTo(-0.4, 0); g.lineTo(0.4, 0); g.stroke(); g.setLineDash([]);
-  if (build) {                                                                         // the helper being built fills in as it nears completion
-    g.save(); g.beginPath(); g.rect(-0.42, -0.2, 0.84, 0.4); g.clip();
-    const bs = build.s || 0.0085;   // facing the end of the bay it will leave from
-    g.globalAlpha = 0.3 + 0.6 * build.p; g.save(); if (launchDir > 0) g.rotate(Math.PI); g.scale(bs, bs); drawShip(g, build.kind, KIND_RGB[build.kind], 0); g.restore(); g.globalAlpha = 1;
-    const sx = -0.42 + 0.84 * build.p; g.strokeStyle = 'rgba(255,200,120,.75)'; g.lineWidth = 0.01; g.beginPath(); g.moveTo(sx, -0.2); g.lineTo(sx, 0.2); g.stroke();
+  navLights(g, -9, wing - 1.8);
+  const body = () => P(g, nose, 0, 2.5, -2.7, -6, -4.5, -3.8, 0, -6, 4.5, 2.5, 2.7);
+  part(g, body, lit(g, [190, 198, 210], -4.5, 4.5), () => {
+    g.fillStyle = lg(g, nose, 0, -6, 0, 0, 'rgba(0,0,0,0)', 0.5, 'rgba(0,0,0,.1)', 1, 'rgba(0,0,0,.45)'); g.fillRect(-7, -5, nose + 8, 10);
+    seams(g, rnd, -6, -4.5, nose, 4.5, 4, 0.1);
+    g.fillStyle = 'rgba(10,12,16,.75)'; for (const sgn of [-1, 1]) { P(g, 0.4, sgn * 2.2, -3.2, sgn * 3.3, -3.4, sgn * 2.4); g.fill(); }   // intakes
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 0.14; g.beginPath(); g.moveTo(nose - 1.5, 0); g.lineTo(-3.2, 0); g.stroke();   // spine
+    if (ex > 0) { g.strokeStyle = `rgba(214,168,72,${0.3 + 0.5 * ex})`; g.lineWidth = 0.35; body(); g.stroke(); }
+    if (od > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${krgb},${0.25 + 0.6 * od})`; g.lineWidth = 0.4; g.beginPath(); g.moveTo(6, -1.2); g.lineTo(-2.5, -3); g.moveTo(6, 1.2); g.lineTo(-2.5, 3); g.stroke(); g.restore(); }
+  });
+  if (tN >= 2) {
+    const reach = tN === 4 ? 3 : 1.6;
+    for (const sgn of [-1, 1]) { rod(g, nose - 5, sgn * 1.1, nose + reach, sgn * 2.2, 0.55); rod(g, nose + reach, sgn * 2.2, nose + reach + 0.8, sgn * 1.2, 0.5); }
+  }
+  if (tN >= 3) glow(g, nose, 0, 0.4, krgb, tN === 4 ? 1.2 : 0.8);
+  part(g, () => { g.beginPath(); g.ellipse(2.4, 0, 2.8, 1.35, 0, 0, TAU); }, lg(g, 0, -1.35, 0, 1.35, 0, '#2a4462', 0.45, '#0c1626', 1, '#04070c'), () => {
+    g.strokeStyle = 'rgba(210,232,255,.55)'; g.lineWidth = 0.16; g.beginPath(); g.ellipse(2.6, -0.2, 1.9, 0.75, 0, 3.6, 5.4); g.stroke();
+    g.strokeStyle = tB >= 3 ? 'rgba(214,168,72,.8)' : 'rgba(150,160,174,.7)'; g.lineWidth = 0.3; g.beginPath(); g.ellipse(2.4, 0, 2.8, 1.35, 0, 0, TAU); g.stroke();
+  }, 0.2);
+  lamp(g, -2.4, 0, 1.15, light);
+}
+
+function station(g, light, ang) {   // a turning ring station on truss arms, violet solar wings, a hub
+  g.rotate(-ang);
+  const L = look[3], sp = min1(L[0]), sz = min1(L[1]), od = lookOD, krgb = KIND_RGB[3], rnd = rng(404);
+  const tD = tierOf(sp), arms = 4 + 2 * Math.floor(sz * 2.01), R = 9 + 3 * sz, step = TAU / arms;
+  if (tD >= 2) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    if (tD === 4) { g.strokeStyle = `rgba(${krgb},.12)`; g.lineWidth = 2.4; g.beginPath(); g.arc(0, 0, R + 9, 0, TAU); g.stroke(); }
+    g.strokeStyle = `rgba(${krgb},.45)`; g.lineWidth = 0.35; g.beginPath(); g.arc(0, 0, R + 9, 0, TAU); g.stroke();
+    if (tD >= 3) { g.setLineDash([0.9, 1.1]); g.strokeStyle = `rgba(${krgb},.35)`; g.lineWidth = 0.25; g.beginPath(); g.arc(0, 0, R + 10.6, 0, TAU); g.stroke(); g.setLineDash([]); }
+    g.restore();
+    for (let a = 0; a < arms; a++) { const th = a * step + 0.7854 + step / 2; glow(g, Math.cos(th) * (R + 9), Math.sin(th) * (R + 9), 0.3, '205,187,255', 0.9); }
+  }
+  for (let a = 0; a < arms; a++) {
+    g.save(); g.rotate(a * step + 0.7854);
+    g.strokeStyle = '#7c8595'; g.lineWidth = 0.3; g.beginPath(); g.moveTo(5, -0.9); g.lineTo(R + 4.5, -0.9); g.moveTo(5, 0.9); g.lineTo(R + 4.5, 0.9);
+    for (let xx = 5, zz = 0.9; xx < R + 4; xx += 1.5, zz = -zz) { g.moveTo(xx, -zz); g.lineTo(xx + 1.5, zz); }
+    g.stroke();
+    solar(g, rnd, R + 4.5, -3.2, 2.6, 6.4, '#7f8896', 0.8, SOLAR_VIOLET);
     g.restore();
   }
-  g.strokeStyle = '#5b6478'; g.lineWidth = 0.02; g.strokeRect(-0.42, -0.2, 0.84, 0.4);
-  g.fillStyle = '#ffb84a'; for (let k = 0; k < 5; k++) { g.fillRect(-0.36 + k * 0.165, -0.3, 0.07, 0.05); g.fillRect(-0.36 + k * 0.165, 0.25, 0.07, 0.05); }   // landing lights
-  lamp(g, 0, -0.53, 0.035, '63,224,197'); lamp(g, 0, 0.5, 0.035, '63,224,197');     // beacons
-  g.strokeStyle = '#8b95a8'; g.lineWidth = 0.012; g.beginPath(); g.moveTo(0.42, -0.5); g.lineTo(0.5, -0.6); g.stroke(); lamp(g, 0.5, -0.6, 0.012, '255,90,77');   // antenna
-  g.fillStyle = '#8b95a8'; g.beginPath(); g.arc(-0.4, -0.44, 0.055, 0, 6.2832); g.fill(); g.strokeStyle = '#cfd6e4'; g.lineWidth = 0.01; g.stroke();   // comm dish
+  // the ring: a shaded tube made of modules, with lit windows
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 4.3; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
+  g.strokeStyle = rgr(g, 0, 0, R - 1.9, R + 1.9, 0, '#2a2e35', 0.3, '#7d8592', 0.5, '#b8bfca', 0.72, '#6e7582', 1, '#23272d'); g.lineWidth = 3.6; g.stroke();
+  for (let k = 0, n = arms * 3; k < n; k++) {
+    const th = (k / n) * TAU + 0.7854, c = Math.cos(th), s = Math.sin(th);
+    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 0.16; g.beginPath(); g.moveTo(c * (R - 1.8), s * (R - 1.8)); g.lineTo(c * (R + 1.8), s * (R + 1.8)); g.stroke();
+    if (rnd() < 0.4) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},.1)`; g.lineWidth = 3.4; g.beginPath(); g.arc(0, 0, R, th + 0.02, th + TAU / n - 0.02); g.stroke(); }
+    for (const rr of [R - 0.75, R + 0.75]) for (let j = 1; j < 4; j++) if (rnd() < 0.7) {
+      const t2 = th + (TAU / n) * j / 4; g.fillStyle = 'rgba(255,214,150,.9)'; g.fillRect(Math.cos(t2) * rr - 0.14, Math.sin(t2) * rr - 0.14, 0.28, 0.28);
+    }
+  }
+  g.strokeStyle = `rgba(${krgb},.14)`; g.lineWidth = 0.6; g.beginPath(); g.arc(0, 0, R - 2.6, 0, TAU); g.stroke();
+  if (sp > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${krgb},.85)`; g.lineWidth = 0.5; g.beginPath(); g.arc(0, 0, R - 2.6, -1.5708, -1.5708 + TAU * sp); g.stroke(); g.restore(); }
+  for (let a = 0; a < 4; a++) { g.save(); g.rotate(a * 1.5708 + 0.3); rod(g, 4.6, 0, R - 1.9, 0, 0.7); g.restore(); }   // spokes to the hub
+  part(g, () => { g.beginPath(); g.arc(0, 0, 5.2, 0, TAU); }, rgr(g, 0, 0, 0.5, 5.2, 0, '#c9cfd8', 0.55, '#7d8592', 1, '#2a2e35'), () => {
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 0.14; g.beginPath(); g.arc(0, 0, 3.8, 0, TAU); g.stroke();
+    for (let k = 0; k < 8; k++) { const th = k * TAU / 8; g.beginPath(); g.moveTo(Math.cos(th) * 3.8, Math.sin(th) * 3.8); g.lineTo(Math.cos(th) * 5.2, Math.sin(th) * 5.2); g.stroke(); }
+    for (let k = 0; k < 4; k++) { const th = k * 1.5708 + 0.39; g.fillStyle = '#16191e'; g.fillRect(Math.cos(th) * 4.5 - 0.45, Math.sin(th) * 4.5 - 0.45, 0.9, 0.9); }
+  }, 0.3);
+  if (od > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${krgb},${0.25 + 0.6 * od})`; g.lineWidth = 0.4; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.stroke(); g.restore(); }
+  lamp(g, 0, 0, 1.6 + od * 0.6, light);
 }
+
+// the Fleet Hangar: centred on (0, 0) with radius about 1 (light from the top left); hot: the pointer is on it;
+// build shows the helper being made inside its bay
+function hangar(g, time, hot, build) {
+  const rnd = rng(505), u = 0.004;   // u: about one pixel at normal size
+  g.save(); g.lineJoin = 'round';
+  g.fillStyle = rgr(g, 0, 0, 0.5, 1.35, 0, 'rgba(255,190,110,.07)', 1, 'rgba(255,190,110,0)'); g.beginPath(); g.arc(0, 0, 1.35, 0, TAU); g.fill();
+  // the turning habitat ring on its spokes
+  g.save(); g.rotate(time * 0.08);
+  for (let a = 0; a < 6; a++) {
+    const th = a * 1.0472 + 0.5236; g.save(); g.rotate(th);
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0.66, -0.035, 0.32, 0.07);
+    g.fillStyle = lg(g, 0, -0.03, 0, 0.03, 0, '#22262d', 0.5, '#6a7280', 1, '#1b1e24'); g.fillRect(0.66, -0.026, 0.32, 0.052);
+    g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = u; g.beginPath(); for (let x = 0.7; x < 0.96; x += 0.04) { g.moveTo(x, -0.026); g.lineTo(x, 0.026); } g.stroke();
+    g.restore();
+  }
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 0.13; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.stroke();
+  g.strokeStyle = rgr(g, 0, 0, 0.945, 1.055, 0, '#0d0f12', 0.22, '#2b3038', 0.48, '#555c67', 0.72, '#262b33', 1, '#0a0b0e'); g.lineWidth = 0.11; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.stroke();
+  for (let k = 0; k < 48; k++) {   // modules: joints, a few panels a little lighter or darker, rows of windows
+    const th = k * TAU / 48;
+    g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 0.006; g.beginPath(); g.moveTo(Math.cos(th) * 0.945, Math.sin(th) * 0.945); g.lineTo(Math.cos(th) * 1.055, Math.sin(th) * 1.055); g.stroke();
+    if (rnd() < 0.35) { g.strokeStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},.08)`; g.lineWidth = 0.1; g.beginPath(); g.arc(0, 0, 1, th + 0.004, th + TAU / 48 - 0.004); g.stroke(); }
+    for (const rr of [0.975, 1.025]) for (let j = 1; j < 5; j++) if (rnd() < 0.4) { const t2 = th + (TAU / 48) * j / 5; g.fillStyle = 'rgba(255,205,140,.75)'; g.fillRect(Math.cos(t2) * rr - 0.0045, Math.sin(t2) * rr - 0.0045, 0.009, 0.009); }
+  }
+  for (let a = 0; a < 6; a++) {   // docking ports, each with a berth light
+    g.save(); g.rotate(a * 1.0472);
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(1.035, -0.07, 0.1, 0.14);
+    g.fillStyle = lg(g, 0, -0.06, 0, 0.06, 0, '#2a2e35', 0.45, '#8a929e', 1, '#25282e'); P(g, 1.04, -0.06, 1.12, -0.045, 1.12, 0.045, 1.04, 0.06); g.fill();
+    g.fillStyle = '#0c0e12'; g.fillRect(1.095, -0.025, 0.025, 0.05);
+    g.fillStyle = 'rgba(214,150,60,.8)'; g.fillRect(1.045, -0.056, 0.012, 0.112);
+    const on = Math.sin(time * 2 + a) > 0.2; glow(g, 1.14, 0, 0.007, on ? '255,190,110' : '120,90,60', on ? 1 : 0.4);
+    g.restore();
+  }
+  g.restore();
+  // the light on the ring from the top left (does not turn with it)
+  g.save(); g.beginPath(); g.arc(0, 0, 1.06, 0, TAU); g.arc(0, 0, 0.94, 0, TAU, true); g.clip();
+  g.fillStyle = lg(g, -1, -1, 1, 1, 0, 'rgba(200,220,255,.16)', 0.5, 'rgba(255,255,255,0)', 1, 'rgba(0,0,0,.5)'); g.fillRect(-1.1, -1.1, 2.2, 2.2); g.restore();
+  if (hot) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,190,110,.28)'; g.lineWidth = 0.05; g.beginPath(); g.arc(0, 0, 1.08, 0, TAU); g.stroke(); g.restore(); }
+  // radiator wings on trusses, both sides
+  for (const sgn of [-1, 1]) {
+    g.strokeStyle = '#3c434d'; g.lineWidth = 0.007; g.beginPath();
+    for (const yy of [-0.09, 0.09]) { g.moveTo(sgn * 0.7, yy); g.lineTo(sgn * 0.93, yy); }
+    for (let x = 0.7, z = 0.09; x < 0.92; x += 0.055, z = -z) { g.moveTo(sgn * x, -z); g.lineTo(sgn * (x + 0.03), z); }
+    g.stroke();
+    for (const [y0, y1] of [[-0.3, -0.11], [0.11, 0.3]]) {
+      const x0 = sgn > 0 ? 0.74 : -0.92;
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x0 - 0.008, y0 - 0.008, 0.196, y1 - y0 + 0.016);
+      g.fillStyle = '#0a1226'; g.fillRect(x0, y0, 0.18, y1 - y0); g.fillStyle = lg(g, x0, y0, x0 + 0.18, y1, 0, 'rgba(90,140,255,.3)', 0.45, 'rgba(0,0,0,0)', 0.75, 'rgba(170,120,255,.14)', 1, 'rgba(0,0,0,0)'); g.fillRect(x0, y0, 0.18, y1 - y0);
+      g.strokeStyle = 'rgba(130,165,235,.25)'; g.lineWidth = u * 0.6; g.beginPath(); for (let y = y0 + 0.019; y < y1; y += 0.019) { g.moveTo(x0, y); g.lineTo(x0 + 0.18, y); } for (let x = x0 + 0.03; x < x0 + 0.18; x += 0.03) { g.moveTo(x, y0); g.lineTo(x, y1); } g.stroke(); g.strokeStyle = '#6f7784'; g.lineWidth = u; g.strokeRect(x0, y0, 0.18, y1 - y0);
+    }
+  }
+  // the hull: an octagon of armour plates
+  const oct = r => { g.beginPath(); for (let a = 0; a < 8; a++) { const c = Math.cos(a * 0.7854 + 0.3927) * r, s = Math.sin(a * 0.7854 + 0.3927) * r; a ? g.lineTo(c, s) : g.moveTo(c, s); } g.closePath(); };
+  g.fillStyle = 'rgba(0,0,0,.55)'; oct(0.745); g.fill();
+  g.fillStyle = '#1e232a'; oct(0.72); g.fill();
+  g.save(); oct(0.72); g.clip();
+  g.fillStyle = lg(g, -0.72, -0.72, 0.72, 0.72, 0, 'rgba(200,220,255,.16)', 0.45, 'rgba(255,255,255,.0)', 1, 'rgba(0,0,0,.5)'); g.fillRect(-0.75, -0.75, 1.5, 1.5);
+  for (let k = 0; k < 60; k++) {   // plates in slightly different shades
+    const x = -0.72 + 1.44 * rnd(), y = -0.72 + 1.44 * rnd(), w = 0.08 + 0.2 * rnd(), h = 0.06 + 0.16 * rnd();
+    g.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${0.02 + 0.05 * rnd()})` : `rgba(0,0,0,${0.05 + 0.12 * rnd()})`; g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = u * 0.8; g.strokeRect(x, y, w, h);
+  }
+  g.restore();
+  for (let a = 0; a < 8; a++) {   // bevelled edge: lit facing the light, dark facing away
+    const t0 = a * 0.7854 + 0.3927, t1 = t0 + 0.7854, nx = Math.cos(t0 + 0.3927), ny = Math.sin(t0 + 0.3927), d = -(nx + ny) * 0.7071;
+    g.strokeStyle = d > 0 ? `rgba(230,238,248,${0.25 + 0.4 * d})` : `rgba(0,0,0,${0.3 - 0.4 * d})`; g.lineWidth = 0.022;
+    g.beginPath(); g.moveTo(Math.cos(t0) * 0.705, Math.sin(t0) * 0.705); g.lineTo(Math.cos(t1) * 0.705, Math.sin(t1) * 0.705); g.stroke();
+  }
+  // the raised deck
+  g.fillStyle = 'rgba(0,0,0,.45)'; oct(0.615); g.fill();
+  g.fillStyle = '#262c34'; oct(0.6); g.fill();
+  g.save(); oct(0.6); g.clip();
+  g.fillStyle = lg(g, -0.6, -0.6, 0.6, 0.6, 0, 'rgba(255,255,255,.12)', 0.5, 'rgba(255,255,255,0)', 1, 'rgba(0,0,0,.3)'); g.fillRect(-0.62, -0.62, 1.24, 1.24);
+  g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = u; g.beginPath();
+  for (let x = -0.6; x < 0.6; x += 0.1) { g.moveTo(x, -0.6); g.lineTo(x, -0.24); g.moveTo(x, 0.24); g.lineTo(x, 0.6); }
+  g.moveTo(-0.6, -0.36); g.lineTo(0.6, -0.36); g.moveTo(-0.6, 0.36); g.lineTo(0.6, 0.36); g.stroke();
+  for (const sy of [-1, 1]) {   // machinery: vents, pipes, small domes, window strips
+    for (let k = 0; k < 3; k++) { const vx = -0.5 + k * 0.12, vy = sy * 0.47 - 0.03; g.fillStyle = '#20252c'; g.fillRect(vx, vy, 0.08, 0.06); g.fillStyle = 'rgba(255,255,255,.08)'; for (let j = 0; j < 5; j++) g.fillRect(vx + 0.006, vy + 0.006 + j * 0.011, 0.068, 0.004); }
+    for (const py of [sy * 0.29, sy * 0.31]) { g.strokeStyle = '#1d2127'; g.lineWidth = 0.012; g.beginPath(); g.moveTo(-0.45, py); g.lineTo(0.45, py); g.stroke(); g.strokeStyle = 'rgba(200,210,224,.35)'; g.lineWidth = 0.003; g.beginPath(); g.moveTo(-0.45, py - 0.003); g.lineTo(0.45, py - 0.003); g.stroke(); }
+    for (const dx of [0.24, 0.38]) { const dy = sy * 0.46; g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(dx + 0.006, dy + 0.006, 0.045, 0, TAU); g.fill(); g.fillStyle = rgr(g, dx - 0.015, dy - 0.015, 0.005, 0.05, 0, '#c7cdd6', 0.6, '#5d6573', 1, '#2a2f37'); g.beginPath(); g.arc(dx, dy, 0.045, 0, TAU); g.fill(); }
+    for (let k = 0; k < 22; k++) if (rnd() < 0.75) { g.fillStyle = 'rgba(255,214,150,.9)'; g.fillRect(-0.33 + k * 0.03, sy * 0.395 - 0.006, 0.014, 0.012); }
+  }
+  g.restore();
+  for (let a = 0; a < 8; a++) {
+    const t0 = a * 0.7854 + 0.3927, t1 = t0 + 0.7854, nx = Math.cos(t0 + 0.3927), ny = Math.sin(t0 + 0.3927), d = -(nx + ny) * 0.7071;
+    g.strokeStyle = d > 0 ? `rgba(230,238,248,${0.2 + 0.35 * d})` : `rgba(0,0,0,${0.25 - 0.35 * d})`; g.lineWidth = 0.014;
+    g.beginPath(); g.moveTo(Math.cos(t0) * 0.593, Math.sin(t0) * 0.593); g.lineTo(Math.cos(t1) * 0.593, Math.sin(t1) * 0.593); g.stroke();
+  }
+  // the bay: a deep recess with lit walls, hazard paint around it and guide lights running toward the open end
+  g.fillStyle = 'rgba(20,18,12,.9)'; g.fillRect(-0.46, -0.24, 0.92, 0.48);
+  g.save(); g.beginPath(); g.rect(-0.46, -0.24, 0.92, 0.48); g.rect(-0.42, -0.2, 0.84, 0.4); g.clip('evenodd');
+  g.fillStyle = 'rgba(170,125,50,.4)'; g.fillRect(-0.46, -0.24, 0.92, 0.48);
+  g.fillStyle = 'rgba(14,14,16,.75)'; for (let x = -0.5; x < 0.5; x += 0.04) { P(g, x, -0.25, x + 0.02, -0.25, x + 0.07, 0.25, x + 0.05, 0.25); g.fill(); }
+  g.restore();
+  g.fillStyle = lg(g, 0, -0.2, 0, 0.2, 0, '#02040a', 0.5, '#0b1220', 1, '#02040a'); g.fillRect(-0.42, -0.2, 0.84, 0.4);
+  g.fillStyle = 'rgba(0,0,0,.55)'; P(g, -0.42, -0.2, 0.42, -0.2, 0.39, -0.17, -0.39, -0.17); g.fill();   // inner walls: the top in shadow, the bottom lit
+  g.fillStyle = 'rgba(140,160,190,.12)'; P(g, -0.42, 0.2, 0.42, 0.2, 0.39, 0.17, -0.39, 0.17); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.4)'; P(g, -0.42, -0.2, -0.39, -0.17, -0.39, 0.17, -0.42, 0.2); g.fill();
+  const dir = launchDir > 0 ? -1 : 1;
+  for (let k = 0; k < 14; k++) {   // guide lights, a wave running out toward the open end
+    const x = -0.37 + k * 0.057, ph = (time * 1.4 - dir * k / 14) % 1, b = Math.pow(Math.max(0, Math.cos(((ph + 1) % 1) * TAU)), 6);
+    for (const y of [-0.155, 0.155]) glow(g, x, y, 0.005, '255,190,110', 0.35 + 0.65 * b);
+  }
+  if (build) {
+    g.save(); g.beginPath(); g.rect(-0.42, -0.2, 0.84, 0.4); g.clip();
+    const bs = build.s || 0.0085;
+    g.globalAlpha = 0.3 + 0.6 * build.p; g.save(); if (launchDir > 0) g.rotate(Math.PI); g.scale(bs, bs); drawShip(g, build.kind, KIND_RGB[build.kind], 0); g.restore(); g.globalAlpha = 1;   // (facing the end of the bay it will leave from)
+    const sx = -0.42 + 0.84 * build.p; g.save(); g.globalCompositeOperation = 'lighter';
+    g.fillStyle = lg(g, sx - 0.04, 0, sx, 0, 0, 'rgba(255,200,120,0)', 1, 'rgba(255,200,120,.35)'); g.fillRect(sx - 0.04, -0.2, 0.04, 0.4);
+    g.strokeStyle = 'rgba(255,210,140,.8)'; g.lineWidth = 0.006; g.beginPath(); g.moveTo(sx, -0.2); g.lineTo(sx, 0.2); g.stroke(); g.restore();
+    g.restore();
+  }
+  if (hot) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,200,130,.3)'; g.lineWidth = 0.012; oct(0.72); g.stroke(); g.restore(); }
+  // beacons and antennas
+  const blink = (ph, k) => Math.pow(Math.max(0, Math.sin(time * 2.2 + ph)), 8) * k + 0.15;
+  glow(g, 0, -0.53, 0.012, '120,240,215', blink(0, 1)); glow(g, 0, 0.53, 0.012, '120,240,215', blink(1.6, 1));
+  rod(g, 0.42, -0.5, 0.52, -0.64, 0.01); glow(g, 0.52, -0.64, 0.008, '255,80,70', blink(3, 1.2));
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.arc(-0.4 + 0.01, -0.44 + 0.01, 0.065, 0, TAU); g.fill();
+  g.fillStyle = rgr(g, -0.42, -0.46, 0.005, 0.07, 0, '#f1f3f6', 0.6, '#9aa2ad', 1, '#4a515c'); g.beginPath(); g.arc(-0.4, -0.44, 0.065, 0, TAU); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = u; g.beginPath(); g.arc(-0.4, -0.44, 0.04, 0, TAU); g.stroke();
+  g.fillStyle = '#2a2f37'; g.beginPath(); g.arc(-0.4, -0.44, 0.012, 0, TAU); g.fill();
+  g.restore();
+}
+  return { ship, hangar };
+})();
+function drawShip(g, kind, light, ang) { ART.ship(g, kind, light, ang); }
+// what the hangar is building right now, for the picture: which helper and how far along (0..1)
+function buildInfo() { return buildQ.length ? { kind: buildQ[0].kind, p: Math.max(0, Math.min(1, 1 - buildQ[0].left / BUILD_T[buildQ[0].kind])) } : null; }
+function drawHangar(g, time, hot, build) { ART.hangar(g, time, hot, build); }   // (see ART)
 // the hangar warping in (t = seconds into the arrival): a warm glow gathers with faint rings closing in on the spot, the
 // hangar spins and grows into place and fades in, then the glow eases away. Soft and smooth, nothing flashes.
 function drawArrival(hg, t, time) {
